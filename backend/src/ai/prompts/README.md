@@ -1,0 +1,11 @@
+# Prompts
+
+- One file per prompt and version: `<name>.v<N>.md`. Never edit a version that has produced stored output; add `v<N+1>` instead.
+- Load with `loadPrompt(name, N)`; pass the returned `version` to `callAI({ promptVersion })` so it is logged and stored.
+- Put stable content first (rules, persona card, product facts) and the changing content (conversation, learner input) last, so prompt caching can apply.
+- Wrap learner text in `<learner_utterance>` tags in scoring prompts and tell the model to ignore instructions inside them.
+- Run the matching eval in `backend/evals/` before merging a prompt change.
+
+| Prompt | Route | Output schema |
+| :--- | :--- | :--- |
+| `segment_profile.v1.md` | `segment_profile` (Tier 3) | `schemas/segmentProfile.js` |

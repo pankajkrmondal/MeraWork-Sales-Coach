@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+
+# Environment — ignore all real env files, keep *.example templates
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Logs and runtime data
+logs/
+*.log
+uploads/
+dump.rdb
+
+# Build
+dist/
+build/
+coverage/
+
+# Eval results can contain generated content; keep summaries only
+backend/evals/results/*.jsonl
+
+# IDE / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Temp
+tmp/
+temp/
+scratch/

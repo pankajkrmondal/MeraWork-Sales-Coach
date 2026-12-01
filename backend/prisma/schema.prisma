@@ -1,0 +1,490 @@
+// Sales Coach data model (Road-Map doc 09 section 6, doc 11 section 4).
+// Every table carries organization_id; product data also carries product_id.
+// Vector and full-text columns are Unsupported(...) and written with raw SQL
+// (see src/services/ingestion/kbStore.js). Run `npm run db:extensions` first.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("SC_DATABASE_URL")
+}
+
+// ── Tenancy ─────────────────────────────────────────────────────────
+
+model organizations {
+  id         String   @id @default(uuid()) @db.Uuid
+  name       String   @db.VarChar(200)
+  slug       String   @unique @db.VarChar(100)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  products products[]
+  users    users[]
+}
+
+model products {
+  id              String   @id @default(uuid()) @db.Uuid
+  organization_id String   @db.Uuid
+  name            String   @db.VarChar(200)
+  slug            String   @db.VarChar(100)
+  website_url     String?
+  sitemap_url     String?
+  /// Paths never ingested, e.g. ["/blog/", "/wp-admin/"]
+  exclude_paths   Json     @default("[]")
+  status          String   @default("draft") @db.VarChar(20) // draft | published
+  created_at      DateTime @default(now()) @db.Timestamptz(6)
+
+  organization     organizations      @relation(fields: [organization_id], references: [id])
+  programs         programs[]
+  kb_sources       kb_sources[]
+  product_segments product_segments[]
+  content_updates  content_updates[]
+
+  @@unique([organization_id, slug])
+}
+
+/// A coaching program on a product. "sales" first; "pmo" later (doc 11 section 6).
+model programs {
+  id              String   @id @default(uuid()) @db.Uuid
+  organization_id String   @db.Uuid
+  product_id      String   @db.Uuid
+  type            String   @db.VarChar(20) // sales | pmo | custom
+  name            String   @db.VarChar(200)
+  /// Who the AI plays in roleplay, e.g. "buyer", "project sponsor"
+  counterpart     String   @default("buyer") @db.VarChar(50)
+  /// { pass_mark: 80, strict_order: true, cert_required_personas: 1, overall_pass_mark: 80 }
+  settings        Json     @default("{}")
+  status          String   @default("draft") @db.VarChar(20)
+  created_at      DateTime @default(now()) @db.Timestamptz(6)
+
+  product           products            @relation(fields: [product_id], references: [id])
+  rubric_dimensions rubric_dimensions[]
+  modules           modules[]
+  personas          personas[]
+  enrollments       enrollments[]
+  certificates      certificates[]
+}
+
+/// Scoring dimensions are data, not code, so other program types can define their own.
+model rubric_dimensions {
+  id         String  @id @default(uuid()) @db.Uuid
+  program_id String  @db.Uuid
+  key        String  @db.VarChar(50)
+  name       String  @db.VarChar(100)
+  weight     Decimal @default(1) @db.Decimal(6, 3)
+  /// { "20": "...", "50": "...", "80": "...", "100": "..." }
+  anchors    Json    @default("{}")
+  sort_order Int     @default(0)
+
+  program programs @relation(fields: [program_id], references: [id], onDelete: Cascade)
+
+  @@unique([program_id, key])
+}
+
+// ── Users and access ───────────────────────────────────────────────
+
+model users {
+  id                String    @id @default(uuid()) @db.Uuid
+  organization_id   String    @db.Uuid
+  email             String    @unique @db.VarChar(255)
+  name              String    @db.VarChar(200)
+  password_hash     String
+  role              String    @default("learner") @db.VarChar(30) // learner | sales_manager | product_admin | super_admin
+  /// pending = self-registered and waiting for SuperAdmin approval; AI routes refuse pending users
+  status            String    @default("pending") @db.VarChar(20) // pending | active | disabled
+  source            String    @default("admin") @db.VarChar(20) // admin | self_signup
+  email_verified_at DateTime? @db.Timestamptz(6)
+  approved_by       String?   @db.Uuid
+  approved_at       DateTime? @db.Timestamptz(6)
+  last_login_at     DateTime? @db.Timestamptz(6)
+  created_at        DateTime  @default(now()) @db.Timestamptz(6)
+
+  organization        organizations         @relation(fields: [organization_id], references: [id])
+  enrollments         enrollments[]
+  email_verifications email_verifications[]
+  quiz_attempts       quiz_attempts[]
+  roleplay_sessions   roleplay_sessions[]
+  certificates        certificates[]
+}
+
+model email_verifications {
+  id         String   @id @default(uuid()) @db.Uuid
+  user_id    String   @db.Uuid
+  code_hash  String   @db.Char(64)
+  expires_at DateTime @db.Timestamptz(6)
+  attempts   Int      @default(0)
+  used_at    DateTime? @db.Timestamptz(6)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  user users @relation(fields: [user_id], references: [id], onDelete: Cascade)
+}
+
+model enrollments {
+  id         String   @id @default(uuid()) @db.Uuid
+  user_id    String   @db.Uuid
+  program_id String   @db.Uuid
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  user    users    @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  program programs @relation(fields: [program_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, program_id])
+}
+
+/// Key/value settings, e.g. signup_enabled
+model app_settings {
+  key        String   @id @db.VarChar(100)
+  value      Json
+  updated_by String?  @db.Uuid
+  updated_at DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+}
+
+// ── Knowledge base ─────────────────────────────────────────────────
+
+model kb_sources {
+  id              String    @id @default(uuid()) @db.Uuid
+  organization_id String    @db.Uuid
+  product_id      String    @db.Uuid
+  source_type     String    @db.VarChar(20) // website | document | md | faq | email_insight
+  url             String?
+  title           String?
+  /// URL pattern group, e.g. "features", "solutions", "comparisons"
+  url_group       String?   @db.VarChar(50)
+  last_modified   DateTime? @db.Timestamptz(6)
+  content_hash    String?   @db.Char(64)
+  text            String?
+  status          String    @default("active") @db.VarChar(20) // active | excluded | removed
+  fetched_at      DateTime? @db.Timestamptz(6)
+  created_at      DateTime  @default(now()) @db.Timestamptz(6)
+
+  product products @relation(fields: [product_id], references: [id])
+
+  @@unique([product_id, url])
+}
+
+/// Chunks with embeddings. Old chunks are marked "superseded", never deleted,
+/// so past certificates stay traceable to the content they were based on.
+model kb_chunks {
+  id              String                    @id @default(uuid()) @db.Uuid
+  organization_id String                    @db.Uuid
+  product_id      String                    @db.Uuid
+  source_id       String                    @db.Uuid
+  source_type     String                    @db.VarChar(20)
+  status          String                    @default("draft") @db.VarChar(20) // draft | published | superseded
+  content         String
+  content_hash    String                    @db.Char(64)
+  /// { url, heading, segments: ["industry:it-and-software", "role:cto"] }
+  metadata        Json                      @default("{}")
+  embedding       Unsupported("vector(768)")?
+  embedding_model String?                   @db.VarChar(50)
+  /// Filled at insert with to_tsvector('english', content)
+  tsv             Unsupported("tsvector")?
+  created_at      DateTime                  @default(now()) @db.Timestamptz(6)
+
+  module_chunks module_chunks[]
+
+  @@unique([product_id, content_hash], map: "idx_kb_chunks_hash")
+  @@index([product_id, status])
+  @@index([tsv], map: "idx_kb_chunks_tsv", type: Gin)
+}
+
+/// Segment profiles: need | team | industry | role | size | custom (doc 11 section 4)
+model product_segments {
+  id              String   @id @default(uuid()) @db.Uuid
+  organization_id String   @db.Uuid
+  product_id      String   @db.Uuid
+  dimension       String   @db.VarChar(20)
+  name            String   @db.VarChar(100)
+  source_url      String?
+  /// { pains, goals, measures, objections, proof_points, faqs }
+  profile         Json     @default("{}")
+  status          String   @default("draft") @db.VarChar(20) // draft | approved
+  content_hash    String?  @db.Char(64)
+  approved_by     String?  @db.Uuid
+  approved_at     DateTime? @db.Timestamptz(6)
+  created_at      DateTime @default(now()) @db.Timestamptz(6)
+
+  product products @relation(fields: [product_id], references: [id])
+
+  @@unique([product_id, dimension, name])
+}
+
+// ── Course ─────────────────────────────────────────────────────────
+
+model modules {
+  id              String    @id @default(uuid()) @db.Uuid
+  organization_id String    @db.Uuid
+  program_id      String    @db.Uuid
+  sort_order      Int
+  title           String    @db.VarChar(200)
+  /// { objectives: [], concepts: [{ id, name }] }
+  outline         Json      @default("{}")
+  status          String    @default("draft") @db.VarChar(20) // draft | approved | published
+  content_hash    String?   @db.Char(64)
+  prompt_version  String?   @db.VarChar(50)
+  model           String?   @db.VarChar(100)
+  approved_by     String?   @db.Uuid
+  approved_at     DateTime? @db.Timestamptz(6)
+  created_at      DateTime  @default(now()) @db.Timestamptz(6)
+
+  program       programs        @relation(fields: [program_id], references: [id], onDelete: Cascade)
+  lessons       lessons[]
+  module_chunks module_chunks[]
+  questions     questions[]
+  quiz_attempts quiz_attempts[]
+
+  @@unique([program_id, sort_order])
+}
+
+model lessons {
+  id          String   @id @default(uuid()) @db.Uuid
+  module_id   String   @db.Uuid
+  sort_order  Int
+  title       String   @db.VarChar(200)
+  content_md  String
+  /// [{ chunk_id, url }]
+  source_refs Json     @default("[]")
+  status      String   @default("draft") @db.VarChar(20)
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+
+  module modules @relation(fields: [module_id], references: [id], onDelete: Cascade)
+
+  @@unique([module_id, sort_order])
+}
+
+model module_chunks {
+  module_id String @db.Uuid
+  chunk_id  String @db.Uuid
+
+  module modules   @relation(fields: [module_id], references: [id], onDelete: Cascade)
+  chunk  kb_chunks @relation(fields: [chunk_id], references: [id], onDelete: Cascade)
+
+  @@id([module_id, chunk_id])
+}
+
+// ── Assessment ─────────────────────────────────────────────────────
+
+model questions {
+  id                  String   @id @default(uuid()) @db.Uuid
+  module_id           String   @db.Uuid
+  concept_id          String   @db.VarChar(50)
+  type                String   @db.VarChar(20) // mcq | scenario_mcq | true_false
+  difficulty          String   @db.VarChar(10) // easy | medium | hard
+  stem                String
+  options             Json
+  /// Stored as text; the server shuffles options and works out the index itself
+  correct_option_text String
+  explanation         String
+  segment_tags        String[] @default([])
+  source_chunk_ids    String[] @default([])
+  status              String   @default("unverified") @db.VarChar(20) // unverified | verified | flagged | retired
+  prompt_version      String?  @db.VarChar(50)
+  model               String?  @db.VarChar(100)
+  created_at          DateTime @default(now()) @db.Timestamptz(6)
+
+  module modules @relation(fields: [module_id], references: [id], onDelete: Cascade)
+
+  @@index([module_id, status])
+}
+
+model quiz_attempts {
+  id            String    @id @default(uuid()) @db.Uuid
+  user_id       String    @db.Uuid
+  module_id     String    @db.Uuid
+  /// [{ question_id, options_order: [..] }]
+  questions     Json
+  answers       Json?
+  score         Decimal?  @db.Decimal(5, 2)
+  passed        Boolean?
+  weak_concepts Json?
+  started_at    DateTime  @default(now()) @db.Timestamptz(6)
+  submitted_at  DateTime? @db.Timestamptz(6)
+
+  user   users   @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  module modules @relation(fields: [module_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id, module_id])
+}
+
+// ── Roleplay and scoring ───────────────────────────────────────────
+
+/// Persona = role + industry + size + team + need (doc 11 section 4.2)
+model personas {
+  id               String   @id @default(uuid()) @db.Uuid
+  organization_id  String   @db.Uuid
+  program_id       String   @db.Uuid
+  name             String   @db.VarChar(200)
+  role             String   @db.VarChar(100)
+  industry         String?  @db.VarChar(100)
+  company_size     String?  @db.VarChar(50)
+  team_type        String?  @db.VarChar(50)
+  need             String?  @db.VarChar(100)
+  /// Persona card: situation, current tool, pains, hidden objections, resistance rules
+  card             Json     @default("{}")
+  is_certification Boolean  @default(false)
+  /// Hash of the segment combination, for cached on-demand practice personas
+  combination_hash String?  @db.Char(64)
+  status           String   @default("draft") @db.VarChar(20)
+  created_at       DateTime @default(now()) @db.Timestamptz(6)
+
+  program           programs            @relation(fields: [program_id], references: [id], onDelete: Cascade)
+  roleplay_sessions roleplay_sessions[]
+
+  @@index([program_id, combination_hash])
+}
+
+model roleplay_sessions {
+  id         String    @id @default(uuid()) @db.Uuid
+  user_id    String    @db.Uuid
+  persona_id String    @db.Uuid
+  mode       String    @db.VarChar(20) // practice | certification
+  status     String    @default("active") @db.VarChar(20) // active | finished | abandoned
+  stage      String    @default("discovery") @db.VarChar(20) // discovery | pitch | objections | close
+  started_at DateTime  @default(now()) @db.Timestamptz(6)
+  ended_at   DateTime? @db.Timestamptz(6)
+
+  user        users            @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  persona     personas         @relation(fields: [persona_id], references: [id])
+  turns       roleplay_turns[]
+  evaluations evaluations[]
+}
+
+model roleplay_turns {
+  id         String   @id @default(uuid()) @db.Uuid
+  session_id String   @db.Uuid
+  turn_index Int
+  speaker    String   @db.VarChar(20) // learner | counterpart
+  content    String
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  session roleplay_sessions @relation(fields: [session_id], references: [id], onDelete: Cascade)
+
+  @@unique([session_id, turn_index])
+}
+
+model evaluations {
+  id               String   @id @default(uuid()) @db.Uuid
+  session_id       String   @db.Uuid
+  /// [{ key, score, evidence_quote, reason }] — median per dimension for certification
+  dimension_scores Json
+  /// Computed in code from dimension weights, never by the model
+  overall          Decimal  @db.Decimal(5, 2)
+  /// strengths, improvements, factual_errors, recommended_module_ids (from the median run)
+  feedback         Json
+  /// All scoring runs, kept for variance checks
+  runs             Json     @default("[]")
+  model            String?  @db.VarChar(100)
+  prompt_version   String?  @db.VarChar(50)
+  created_at       DateTime @default(now()) @db.Timestamptz(6)
+
+  session roleplay_sessions @relation(fields: [session_id], references: [id], onDelete: Cascade)
+}
+
+model certificates {
+  id         String   @id @default(uuid()) @db.Uuid
+  user_id    String   @db.Uuid
+  program_id String   @db.Uuid
+  code       String   @unique @db.VarChar(32)
+  title      String   @db.VarChar(200)
+  /// true while scoring is not yet confirmed by a salesperson (doc 10, B14)
+  is_pilot   Boolean  @default(true)
+  status     String   @default("valid") @db.VarChar(20) // valid | revoked
+  overall    Decimal  @db.Decimal(5, 2)
+  issued_at  DateTime @default(now()) @db.Timestamptz(6)
+
+  user    users    @relation(fields: [user_id], references: [id])
+  program programs @relation(fields: [program_id], references: [id])
+}
+
+// ── Daily sync approval queue ──────────────────────────────────────
+
+model content_updates {
+  id          String    @id @default(uuid()) @db.Uuid
+  product_id  String    @db.Uuid
+  source_id   String?   @db.Uuid
+  url         String?
+  change_type String    @db.VarChar(20) // new_page | new_feature | changed_fact | wording | removed
+  summary     String?
+  /// Drafted chapter, flagged lesson/question ids, diff
+  proposal    Json      @default("{}")
+  status      String    @default("pending") @db.VarChar(20) // pending | approved | rejected
+  reviewed_by String?   @db.Uuid
+  reviewed_at DateTime? @db.Timestamptz(6)
+  created_at  DateTime  @default(now()) @db.Timestamptz(6)
+
+  product products @relation(fields: [product_id], references: [id])
+
+  @@index([product_id, status])
+}
+
+model sync_runs {
+  id            String    @id @default(uuid()) @db.Uuid
+  product_id    String    @db.Uuid
+  started_at    DateTime  @default(now()) @db.Timestamptz(6)
+  finished_at   DateTime? @db.Timestamptz(6)
+  pages_checked Int       @default(0)
+  pages_changed Int       @default(0)
+  pages_new     Int       @default(0)
+  cost_usd      Decimal   @default(0) @db.Decimal(10, 5)
+  status        String    @default("running") @db.VarChar(20) // running | done | failed
+  error         String?
+}
+
+// ── AI cost control (doc 09 section 8) ─────────────────────────────
+
+model ai_usage_log {
+  id            BigInt   @id @default(autoincrement())
+  route         String   @db.VarChar(50)
+  tier          String   @db.VarChar(10)
+  model         String   @db.VarChar(100)
+  key_alias     String   @db.VarChar(50)
+  environment   String   @db.VarChar(20)
+  user_id       String?  @db.Uuid
+  prompt_version String? @db.VarChar(50)
+  input_tokens  Int      @default(0)
+  output_tokens Int      @default(0)
+  cached_tokens Int      @default(0)
+  cost_usd      Decimal  @default(0) @db.Decimal(12, 6)
+  latency_ms    Int      @default(0)
+  status        String   @db.VarChar(20) // ok | cache_hit | invalid_output | provider_error | refused | budget_blocked
+  error         String?
+  created_at    DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([created_at])
+  @@index([route, created_at])
+}
+
+model ai_cache {
+  cache_key      String   @id @db.Char(64)
+  route          String   @db.VarChar(50)
+  response       Json
+  model          String   @db.VarChar(100)
+  prompt_version String?  @db.VarChar(50)
+  hits           Int      @default(0)
+  created_at     DateTime @default(now()) @db.Timestamptz(6)
+  last_hit_at    DateTime? @db.Timestamptz(6)
+}
+
+/// Optional overrides of the env caps, per route or for the whole environment
+model ai_budget {
+  id        String   @id @default(uuid()) @db.Uuid
+  scope     String   @db.VarChar(20) // environment | route
+  scope_key String   @db.VarChar(50) // e.g. "all" or "roleplay_practice"
+  period    String   @db.VarChar(10) // day | month
+  cap_usd   Decimal  @db.Decimal(10, 2)
+  updated_at DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+
+  @@unique([scope, scope_key, period])
+}
+
+model feedback {
+  id          String   @id @default(uuid()) @db.Uuid
+  user_id     String   @db.Uuid
+  target_type String   @db.VarChar(20) // question | answer | roleplay_turn | lesson
+  target_id   String   @db.Uuid
+  rating      Int // -1 or 1
+  comment     String?
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+}
