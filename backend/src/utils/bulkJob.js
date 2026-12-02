@@ -5,16 +5,14 @@
  *  - stop after N errors in a row
  * Caching by input hash and same-tier-only fallback are handled by the gateway.
  */
-import config from '../config/index.js';
-import { getRemainingCreditUsd } from '../ai/openrouter.js';
+import { assertBalanceForBulkJob } from '../ai/budget.js';
 
-export async function assertBalanceAboveFloor() {
-  const left = await getRemainingCreditUsd();
-  const floor = config.ai.atsBalanceFloorUsd;
-  if (left <= floor) {
-    throw new Error(`OpenRouter credit $${left.toFixed(2)} is at or below the $${floor} floor kept for the ATS. Not starting.`);
-  }
-  return left;
+/**
+ * Refuses to start unless the OpenRouter credit covers the job's estimated cost
+ * plus the floor kept for the ATS. Returns the remaining credit in USD.
+ */
+export async function assertBalanceAboveFloor(estimatedUsd = 0) {
+  return assertBalanceForBulkJob(estimatedUsd);
 }
 
 /**

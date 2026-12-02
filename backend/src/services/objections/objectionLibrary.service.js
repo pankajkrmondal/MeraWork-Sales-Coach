@@ -13,12 +13,10 @@ import { callAI } from '../../ai/gateway.js';
 import { loadPrompt, renderPrompt } from '../../ai/prompts/index.js';
 import { OBJECTION_CATEGORIES, objectionLibrarySchema } from '../../ai/schemas/objectionLibrary.js';
 import { sha256 } from '../../utils/hash.js';
+import { mentionsDiscount } from '../../utils/contentGuards.js';
 import { segmentTag } from '../segments/segmentRegistry.js';
 
 const PROMPT = { name: 'objection_library', version: 1 };
-
-// Discount talk must never reach learners (doc 13, decision on pricing)
-const DISCOUNT_PATTERN = /\bdiscount|\bcoupon|\bpromo(tion)?\b|\bpromo code|\bspecial offer|\d+\s?% off\b/i;
 
 /**
  * Keeps only items that cite at least one provided source, drops tags outside
@@ -38,7 +36,7 @@ export function sanitizeItems(items, { allowedUrls, allowedTags }) {
       continue;
     }
     const text = `${item.objection} ${item.response} ${item.proof_point}`;
-    if (DISCOUNT_PATTERN.test(text)) {
+    if (mentionsDiscount(text)) {
       dropped.push({ item, reason: 'mentions a discount or promotion' });
       continue;
     }
@@ -166,7 +164,7 @@ export async function buildObjectionGroup({ productId, group, pricingRule, userI
         },
       });
     }
-  });
+  }, { timeout: 60_000, maxWait: 10_000 }); // up to ~50 queries against a remote database
 
   return { group: group.key, sources: sources.length, kept: kept.length, dropped, costUsd, cached };
 }

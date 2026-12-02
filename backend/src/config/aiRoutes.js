@@ -7,6 +7,7 @@
  *   'input'      exact input-hash cache (one-time content routes)
  *   'first_turn' answer cache only for the first question in a conversation
  *   'none'       never cached (roleplay, scoring)
+ * timeoutMs: optional per-call timeout; default is the provider client's 120 s.
  */
 export const AI_ROUTES = Object.freeze({
   // Tier 3: one-time authoring
@@ -15,8 +16,11 @@ export const AI_ROUTES = Object.freeze({
   // One call per source group (competitor, trust, pricing, segment dimension…),
   // kept small so a single call stays well inside the provider timeout
   objection_library: { tier: 'tier3', maxTokens: 10000, cache: 'input' },
-  course_outline: { tier: 'tier3', maxTokens: 8000, cache: 'input' },
-  lesson_write: { tier: 'tier3', maxTokens: 8000, cache: 'input' },
+  // The whole outline is one call (~14 modules, ~11k output tokens, ~3 minutes on Opus);
+  // headroom on both, since only tokens used are billed
+  course_outline: { tier: 'tier3', maxTokens: 24000, cache: 'input', timeoutMs: 420_000 },
+  // One call per lesson, so "regenerate one section" is one call
+  lesson_write: { tier: 'tier3', maxTokens: 6000, cache: 'input', timeoutMs: 240_000 },
   question_pool: { tier: 'tier3', maxTokens: 12000, cache: 'input' },
   persona_card: { tier: 'tier3', maxTokens: 3000, cache: 'input' },
   sync_new_chapter: { tier: 'tier3', maxTokens: 8000, cache: 'input' },

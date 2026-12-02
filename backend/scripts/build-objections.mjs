@@ -20,8 +20,9 @@ const arg = (name, fallback) => {
 const slug = arg('product', 'merawork');
 const only = arg('only', null);
 
-const file = path.resolve(path.dirname(fileURLToPath(import.meta.url)), `../prisma/data/${slug}.objection-groups.json`);
-const config = JSON.parse(fs.readFileSync(file, 'utf8'));
+const dataDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../prisma/data');
+const config = JSON.parse(fs.readFileSync(path.join(dataDir, `${slug}.objection-groups.json`), 'utf8'));
+const facts = JSON.parse(fs.readFileSync(path.join(dataDir, `${slug}.product.json`), 'utf8'));
 
 await connectDatabase();
 try {
@@ -40,13 +41,13 @@ try {
   const groups = [...config.groups, ...segmentGroups].filter((g) => !only || g.key === only);
   if (!groups.length) throw new Error(`No group matches --only ${only}`);
 
-  const credit = await assertBalanceAboveFloor();
+  const credit = await assertBalanceAboveFloor(0.3 * groups.length);
   console.log(`${groups.length} group(s); OpenRouter credit $${credit === Infinity ? '∞' : credit.toFixed(2)}\n`);
 
   let total = 0;
   const { failures } = await runPool(
     groups,
-    (group) => buildObjectionGroup({ productId: product.id, group, pricingRule: config.pricing_rule }),
+    (group) => buildObjectionGroup({ productId: product.id, group, pricingRule: facts.pricing_rule }),
     {
       concurrency: 3,
       onDone: ({ item, value, error }) => {

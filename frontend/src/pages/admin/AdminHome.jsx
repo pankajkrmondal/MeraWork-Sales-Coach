@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import api, { errorMessage } from '../../services/api.js';
 import ContentReview from './ContentReview.jsx';
+import CourseReview from './CourseReview.jsx';
 
 function usd(n) {
   return `$${Number(n || 0).toFixed(n < 1 ? 4 : 2)}`;
@@ -109,6 +110,7 @@ export default function AdminHome() {
           { key: 'cost', label: 'AI cost', children: <CostPanel /> },
           { key: 'users', label: 'Sign-ups to approve', children: <PendingUsersPanel /> },
           { key: 'content', label: 'Content review', children: <ContentReview /> },
+          { key: 'course', label: 'Course', children: <CourseReview /> },
         ]}
       />
     </>

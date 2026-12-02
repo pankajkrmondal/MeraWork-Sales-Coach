@@ -248,20 +248,27 @@ model objections {
 
 // ── Course ─────────────────────────────────────────────────────────
 
+/// Course module. Lifecycle (doc 09 phase 2): draft (outline proposed) →
+/// outline_approved (lessons can be written) → published (all lessons approved;
+/// visible to learners, source chunks published).
 model modules {
   id              String    @id @default(uuid()) @db.Uuid
   organization_id String    @db.Uuid
   program_id      String    @db.Uuid
   sort_order      Int
   title           String    @db.VarChar(200)
-  /// { objectives: [], concepts: [{ id, name }] }
+  kind            String    @default("product") @db.VarChar(20) // product | segment | skills
+  /// { summary, objectives: [], concepts: [{ id, name, description }], source_urls: [], segment_tags: [] }
   outline         Json      @default("{}")
-  status          String    @default("draft") @db.VarChar(20) // draft | approved | published
+  status          String    @default("draft") @db.VarChar(20) // draft | outline_approved | published
   content_hash    String?   @db.Char(64)
   prompt_version  String?   @db.VarChar(50)
   model           String?   @db.VarChar(100)
+  /// Outline approval
   approved_by     String?   @db.Uuid
   approved_at     DateTime? @db.Timestamptz(6)
+  published_by    String?   @db.Uuid
+  published_at    DateTime? @db.Timestamptz(6)
   created_at      DateTime  @default(now()) @db.Timestamptz(6)
 
   program       programs        @relation(fields: [program_id], references: [id], onDelete: Cascade)
@@ -273,16 +280,29 @@ model modules {
   @@unique([program_id, sort_order])
 }
 
+/// Lesson. Status: planned (from the outline, no content yet) → draft (written
+/// or edited) → approved. Learners see it when its module is published.
 model lessons {
-  id          String   @id @default(uuid()) @db.Uuid
-  module_id   String   @db.Uuid
-  sort_order  Int
-  title       String   @db.VarChar(200)
-  content_md  String
-  /// [{ chunk_id, url }]
-  source_refs Json     @default("[]")
-  status      String   @default("draft") @db.VarChar(20)
-  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  id             String    @id @default(uuid()) @db.Uuid
+  module_id      String    @db.Uuid
+  sort_order     Int
+  title          String    @db.VarChar(200)
+  /// What the lesson must cover, from the outline (editable before writing)
+  focus          String?
+  /// { source_urls: [], objection_categories: [] } — the material the lesson is written from
+  plan           Json      @default("{}")
+  content_md     String    @default("")
+  key_points     Json      @default("[]")
+  /// [{ url }]: pages the lesson relies on
+  source_refs    Json      @default("[]")
+  status         String    @default("planned") @db.VarChar(20) // planned | draft | approved
+  content_hash   String?   @db.Char(64)
+  prompt_version String?   @db.VarChar(50)
+  model          String?   @db.VarChar(100)
+  generated_at   DateTime? @db.Timestamptz(6)
+  approved_by    String?   @db.Uuid
+  approved_at    DateTime? @db.Timestamptz(6)
+  created_at     DateTime  @default(now()) @db.Timestamptz(6)
 
   module modules @relation(fields: [module_id], references: [id], onDelete: Cascade)
 

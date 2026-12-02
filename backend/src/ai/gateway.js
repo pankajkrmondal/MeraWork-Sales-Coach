@@ -6,6 +6,7 @@
  *   3. checks the spending caps
  *   4. calls the model, with structured output when a zod schema is given
  *   5. validates the output with zod; on failure retries once on the same model
+ *      (not when the output was cut off at max_tokens: that would repeat)
  *   6. on provider errors retries with backoff, then falls back to the SAME-tier
  *      alternative only (never a dearer tier)
  *   7. logs tokens, cost, latency and status
@@ -95,7 +96,11 @@ export async function callAI({
       const started = Date.now();
       let result;
       try {
-        result = await chatCompletion({ model, system, messages, maxTokens: def.maxTokens, jsonSchema, schemaName });
+        result = await chatCompletion({
+          model, system, messages, maxTokens: def.maxTokens, jsonSchema, schemaName,
+          // Long one-time authoring outputs need more than the default 120 s
+          signal: def.timeoutMs ? AbortSignal.timeout(def.timeoutMs) : undefined,
+        });
       } catch (err) {
         lastError = err;
         await logUsage({
@@ -142,7 +147,8 @@ export async function callAI({
           route, tier: def.tier, model, userId, promptVersion,
           usage: result.usage, latencyMs, status: 'invalid_output', error: invalidReason,
         });
-        if (!invalidRetried) {
+        // A cut-off output almost always repeats on retry: fail at once instead of paying twice
+        if (!invalidRetried && result.finishReason !== 'length') {
           invalidRetried = true;
           attempt -= 1; // one extra try on the same model, independent of provider retries
           continue;

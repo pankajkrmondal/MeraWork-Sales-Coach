@@ -33,7 +33,7 @@ try {
   const missing = segments.filter((s) => !sources.get(s.source_url)?.text);
   if (missing.length) throw new Error(`Pages not ingested: ${missing.map((s) => s.source_url).join(', ')}`);
 
-  const credit = await assertBalanceAboveFloor();
+  const credit = await assertBalanceAboveFloor(0.1 * segments.length);
   console.log(`${segments.length} segment(s); OpenRouter credit $${credit === Infinity ? '∞' : credit.toFixed(2)}\n`);
 
   let total = 0;

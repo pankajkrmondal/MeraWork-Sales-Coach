@@ -10,8 +10,29 @@ import { createRedisConnection } from '../config/redis.js';
 import { QUEUES } from '../queues/index.js';
 import { syncWebsiteSources } from '../services/sync/websiteSync.service.js';
 import { indexSource } from '../services/ingestion/indexSource.service.js';
+import { generateCourseOutline } from '../services/course/outline.service.js';
+import { writeLesson, writeModuleLessons } from '../services/course/lesson.service.js';
+import { mapModuleChunks } from '../services/course/courseState.service.js';
 
 await connectDatabase();
+
+/** Course generation jobs queued from Admin → Course (doc 09 phase 2). */
+async function runGenerateJob(job) {
+  const { userId = null } = job.data;
+  switch (job.name) {
+    case 'course-outline':
+      return generateCourseOutline({ programId: job.data.programId, userId });
+    case 'module-lessons': {
+      const result = await writeModuleLessons({ moduleId: job.data.moduleId, userId });
+      await mapModuleChunks(job.data.moduleId);
+      return result;
+    }
+    case 'lesson':
+      return writeLesson({ lessonId: job.data.lessonId, note: job.data.note || '', regenerate: true, force: Boolean(job.data.force), userId });
+    default:
+      throw new Error(`Unknown generate job: ${job.name}`);
+  }
+}
 
 const workers = [
   new Worker(
@@ -24,6 +45,12 @@ const workers = [
     async (job) => indexSource(job.data.sourceId),
     // Low concurrency: embeddings share the Gemini quota with the ATS
     { connection: createRedisConnection('worker:ingest'), prefix: config.redis.prefix, concurrency: 2 },
+  ),
+  new Worker(
+    QUEUES.GENERATE,
+    runGenerateJob,
+    // One at a time: Tier 3 jobs are slow and costly; lockDuration covers a 7-minute outline call
+    { connection: createRedisConnection('worker:generate'), prefix: config.redis.prefix, concurrency: 1, lockDuration: 10 * 60_000 },
   ),
 ];
 
