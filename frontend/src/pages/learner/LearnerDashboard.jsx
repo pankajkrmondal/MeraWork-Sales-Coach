@@ -43,6 +43,19 @@ function ModuleList({ view }) {
                 </List.Item>
               )}
             />
+            {m.hasQuiz && (
+              <Space style={{ marginTop: 8 }}>
+                <Button
+                  type={m.lessonsDone === m.lessonsTotal && !m.quizPassed ? 'primary' : 'default'}
+                  onClick={() => navigate(`/learn/modules/${m.id}/quiz`)}
+                >
+                  Module quiz
+                </Button>
+                <Typography.Text type="secondary">
+                  {m.quizPassed ? 'Passed' : m.lessonsDone === m.lessonsTotal ? 'Pass it to open the next module' : 'Opens when every lesson is read'}
+                </Typography.Text>
+              </Space>
+            )}
           </>
         ),
       }))}

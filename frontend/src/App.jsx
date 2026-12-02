@@ -7,6 +7,7 @@ import LoginPage from './pages/LoginPage.jsx';
 import NotFound from './pages/NotFound.jsx';
 import LearnerDashboard from './pages/learner/LearnerDashboard.jsx';
 import LessonPage from './pages/learner/LessonPage.jsx';
+import QuizPage from './pages/learner/QuizPage.jsx';
 import SignupPage from './pages/SignupPage.jsx';
 import AdminHome from './pages/admin/AdminHome.jsx';
 import TeamReadiness from './pages/manager/TeamReadiness.jsx';
@@ -44,6 +45,7 @@ export default function App() {
       >
         <Route path="/learn" element={<LearnerDashboard />} />
         <Route path="/learn/lessons/:lessonId" element={<LessonPage />} />
+        <Route path="/learn/modules/:moduleId/quiz" element={<QuizPage />} />
         <Route
           path="/manager"
           element={

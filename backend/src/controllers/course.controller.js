@@ -9,6 +9,7 @@ import catchAsync from '../utils/catchAsync.js';
 import { QUEUES } from '../queues/index.js';
 import { enqueue, jobStatus } from '../queues/enqueue.js';
 import { sha256 } from '../utils/hash.js';
+import * as pool from '../services/quiz/questionPool.service.js';
 import { approveLesson as approveLessonService, approveOutline as approveOutlineService, publishModule as publishModuleService } from '../services/course/courseState.service.js';
 
 const GENERATE_JOB = { attempts: 1 }; // the gateway already retries provider errors
@@ -142,6 +143,66 @@ export const publishModule = catchAsync(async (req, res) => {
   const module = await moduleInOrg(req.params.id, req.user.organization_id);
   const result = await publishModuleService({ moduleId: module.id, userId: req.user.id });
   res.json({ success: true, ...result });
+});
+
+// ── Question pool (doc 09 steps 4.1–4.2) ─────────────────────────────
+
+export const listQuestions = catchAsync(async (req, res) => {
+  const module = await moduleInOrg(req.params.id, req.user.organization_id);
+  const status = req.validated?.status;
+  const questions = await prisma.questions.findMany({
+    where: { module_id: module.id, ...(status ? { status } : {}) },
+    orderBy: [{ status: 'asc' }, { concept_id: 'asc' }, { created_at: 'asc' }],
+  });
+  res.json({ success: true, counts: await pool.poolCounts(module.id), questions });
+});
+
+export const buildQuestions = catchAsync(async (req, res) => {
+  const module = await moduleInOrg(req.params.id, req.user.organization_id);
+  if (module.status !== 'published') throw new AppError('Publish the module before writing its quiz questions.', 409);
+  const jobId = await enqueue(QUEUES.GENERATE, 'question-pool', { moduleId: module.id, userId: req.user.id }, GENERATE_JOB);
+  res.status(202).json({ success: true, jobId });
+});
+
+export const approveQuestions = catchAsync(async (req, res) => {
+  const module = await moduleInOrg(req.params.id, req.user.organization_id);
+  res.json({ success: true, ...(await pool.approvePool({ moduleId: module.id, userId: req.user.id })) });
+});
+
+async function questionInOrg(id, orgId) {
+  const q = await prisma.questions.findFirst({ where: { id, module: { organization_id: orgId } }, include: { module: true } });
+  if (!q) throw new AppError('Question not found.', 404);
+  return q;
+}
+
+/** A reviewer's edit is a human check: the question becomes "checked" and can then be approved. */
+export const updateQuestion = catchAsync(async (req, res) => {
+  const q = await questionInOrg(req.params.id, req.user.organization_id);
+  if (q.status === 'retired') throw new AppError('A retired question cannot be edited.', 409);
+  const next = { ...q, ...req.body };
+  const { kept, dropped } = pool.validateQuestions([next], {
+    conceptIds: (q.module.outline?.concepts || []).map((c) => c.id),
+    allowedTags: q.segment_tags,
+  });
+  if (!kept.length) throw new AppError(`Please fix the question: ${dropped[0].reason}.`, 400);
+  const updated = await prisma.questions.update({
+    where: { id: q.id },
+    data: { ...kept[0], segment_tags: q.segment_tags, status: 'checked', check_notes: null, approved_by: null, approved_at: null },
+  });
+  res.json({ success: true, question: updated });
+});
+
+/** Approve one checked question (verified) or retire any question. */
+export const setQuestionStatus = catchAsync(async (req, res) => {
+  const q = await questionInOrg(req.params.id, req.user.organization_id);
+  const { status } = req.body;
+  if (status === 'verified' && q.status !== 'checked') throw new AppError('Only a checked question can be approved. Edit a flagged one first.', 409);
+  if (status === 'verified' && q.module.status !== 'published') throw new AppError('Publish the module first.', 409);
+  const updated = await prisma.questions.update({
+    where: { id: q.id },
+    data: status === 'verified' ? { status, approved_by: req.user.id, approved_at: new Date() } : { status },
+  });
+  res.json({ success: true, question: updated });
 });
 
 export const getJob = catchAsync(async (req, res) => {

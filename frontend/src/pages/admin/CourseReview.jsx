@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
-  Alert, App, Button, Collapse, Descriptions, Drawer, Empty, Form, Input, List, Modal, Popconfirm, Select, Space, Spin,
+  Alert, App, Button, Card, Collapse, Descriptions, Drawer, Empty, Form, Input, List, Modal, Popconfirm, Select, Space, Spin,
   Table, Tabs, Tag, Tooltip, Typography,
 } from 'antd';
 import { MinusCircleOutlined, PlusOutlined } from '@ant-design/icons';
@@ -167,6 +167,117 @@ function ModuleEditModal({ module, onClose, productId }) {
   );
 }
 
+// ── Question pool (doc 09 steps 4.1–4.2) ──────────────────────────────
+
+const QUESTION_STATUS = { unverified: 'default', checked: 'blue', flagged: 'orange', verified: 'green', retired: 'default' };
+
+function QuestionEditModal({ question, concepts, onClose, onSaved }) {
+  const { message } = App.useApp();
+  const [form] = Form.useForm();
+  const save = useMutation({
+    mutationFn: (v) => api.patch(`/admin/questions/${question.id}`, v),
+    onSuccess: () => { message.success('Saved as checked. Approve it when ready.'); onSaved(); onClose(); },
+    onError: (err) => message.error(errorMessage(err)),
+  });
+  return (
+    <Modal open title="Edit question" width={720} onCancel={onClose} onOk={() => form.submit()} okText="Save" confirmLoading={save.isPending} destroyOnHidden>
+      {question.check_notes && <Alert type="warning" showIcon message={question.check_notes} style={{ marginBottom: 12 }} />}
+      <Form form={form} layout="vertical" initialValues={question} onFinish={(v) => save.mutate(v)}>
+        <Form.Item name="stem" label="Question" rules={[{ required: true, min: 15 }]}><Input.TextArea autoSize={{ minRows: 2 }} /></Form.Item>
+        <Form.List name="options">
+          {(fields) => fields.map(({ key, name }) => (
+            <Form.Item key={key} name={name} label={`Option ${String.fromCharCode(65 + name)}`} rules={[{ required: true }]}><Input /></Form.Item>
+          ))}
+        </Form.List>
+        <Form.Item name="correct_option_text" label="Correct answer (must match one option exactly)" rules={[{ required: true }]}><Input /></Form.Item>
+        <Form.Item name="explanation" label="Explanation" rules={[{ required: true, min: 5 }]}><Input.TextArea autoSize={{ minRows: 2 }} /></Form.Item>
+        <Space>
+          <Form.Item name="concept_id" label="Concept"><Select style={{ width: 320 }} options={concepts.map((c) => ({ value: c.id, label: `${c.id} ${c.name}` }))} /></Form.Item>
+          <Form.Item name="difficulty" label="Difficulty"><Select style={{ width: 120 }} options={['easy', 'medium', 'hard'].map((d) => ({ value: d, label: d }))} /></Form.Item>
+        </Space>
+      </Form>
+    </Modal>
+  );
+}
+
+function QuestionsPanel({ module, onJob, busy }) {
+  const { message } = App.useApp();
+  const queryClient = useQueryClient();
+  const [status, setStatus] = useState('flagged');
+  const [editing, setEditing] = useState(null);
+  const key = ['questions', module.id, status];
+  const { data, isLoading } = useQuery({
+    queryKey: key,
+    queryFn: () => api.get(`/admin/modules/${module.id}/questions`, { params: status ? { status } : {} }).then((r) => r.data),
+  });
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['questions', module.id] });
+  const fail = (err) => message.error(errorMessage(err));
+  const build = useMutation({ mutationFn: () => api.post(`/admin/modules/${module.id}/questions/build`), onSuccess: (r) => onJob(r.data.jobId, `Writing questions for "${module.title}"`), onError: fail });
+  const approveAll = useMutation({
+    mutationFn: () => api.post(`/admin/modules/${module.id}/questions/approve`),
+    onSuccess: (r) => { message.success(`${r.data.approved} questions approved and live`); refresh(); queryClient.invalidateQueries({ queryKey: ['course'] }); },
+    onError: fail,
+  });
+  const setOne = useMutation({ mutationFn: ({ id, s }) => api.post(`/admin/questions/${id}/status`, { status: s }), onSuccess: refresh, onError: fail });
+  const counts = data?.counts || {};
+  const concepts = module.outline?.concepts || [];
+  const conceptName = (id) => concepts.find((c) => c.id === id)?.name || id;
+
+  return (
+    <Card size="small" title="Quiz questions" style={{ marginTop: 8 }}>
+      <Space wrap style={{ marginBottom: 8 }}>
+        {['flagged', 'checked', 'verified', 'unverified', 'retired'].map((s) => (
+          <Tag key={s} color={QUESTION_STATUS[s]} style={{ cursor: 'pointer', fontWeight: status === s ? 700 : 400 }} onClick={() => setStatus(s)}>
+            {s} {counts[s] || 0}
+          </Tag>
+        ))}
+        <Tag style={{ cursor: 'pointer', fontWeight: status ? 400 : 700 }} onClick={() => setStatus(undefined)}>all</Tag>
+        <Popconfirm title="Write questions for lessons that do not have enough yet (about $0.20 per module)?" onConfirm={() => build.mutate()}>
+          <Button size="small" disabled={busy} loading={build.isPending}>Write questions</Button>
+        </Popconfirm>
+        {(counts.checked || 0) > 0 && (
+          <Popconfirm title={`Approve all ${counts.checked} checked questions? They go live in the quiz.`} onConfirm={() => approveAll.mutate()}>
+            <Button size="small" type="primary" loading={approveAll.isPending}>Approve {counts.checked} checked</Button>
+          </Popconfirm>
+        )}
+      </Space>
+      <Table
+        rowKey="id"
+        size="small"
+        loading={isLoading}
+        dataSource={data?.questions || []}
+        pagination={{ pageSize: 10, showSizeChanger: false }}
+        expandable={{
+          expandedRowRender: (q) => (
+            <Space direction="vertical" size={2}>
+              {q.options.map((o) => <Typography.Text key={o} type={o === q.correct_option_text ? 'success' : undefined} strong={o === q.correct_option_text}>{o === q.correct_option_text ? '✓ ' : '• '}{o}</Typography.Text>)}
+              <Typography.Text type="secondary">{q.explanation}</Typography.Text>
+            </Space>
+          ),
+        }}
+        columns={[
+          { title: 'Question', dataIndex: 'stem', render: (s, q) => <>{s}{q.check_notes && <div><Typography.Text type="warning" style={{ fontSize: 12 }}>{q.check_notes}</Typography.Text></div>}</> },
+          { title: 'Concept', dataIndex: 'concept_id', width: 170, render: (c) => <Tooltip title={conceptName(c)}><Tag>{c}</Tag></Tooltip> },
+          { title: 'Type', dataIndex: 'type', width: 110, render: (t, q) => <>{t.replace('_', ' ')}<div><Typography.Text type="secondary" style={{ fontSize: 12 }}>{q.difficulty}</Typography.Text></div></> },
+          { title: 'Status', dataIndex: 'status', width: 90, render: (s) => <Tag color={QUESTION_STATUS[s]}>{s}</Tag> },
+          {
+            title: '',
+            width: 190,
+            render: (_, q) => q.status !== 'retired' && (
+              <Space size={4}>
+                {q.status === 'checked' && <Button size="small" type="primary" onClick={() => setOne.mutate({ id: q.id, s: 'verified' })}>Approve</Button>}
+                <Button size="small" onClick={() => setEditing(q)}>Edit</Button>
+                <Popconfirm title="Retire this question?" onConfirm={() => setOne.mutate({ id: q.id, s: 'retired' })}><Button size="small" danger>Retire</Button></Popconfirm>
+              </Space>
+            ),
+          },
+        ]}
+      />
+      {editing && <QuestionEditModal question={editing} concepts={concepts} onClose={() => setEditing(null)} onSaved={refresh} />}
+    </Card>
+  );
+}
+
 // ── One module panel ──────────────────────────────────────────────────
 
 function ModulePanel({ module, productId, onJob, busy, onOpenLesson, onEditModule }) {
@@ -286,6 +397,7 @@ function ModulePanel({ module, productId, onJob, busy, onOpenLesson, onEditModul
           </Button>
         )}
       </Space>
+      {module.status === 'published' && <QuestionsPanel module={module} onJob={onJob} busy={busy} />}
     </Space>
   );
 }

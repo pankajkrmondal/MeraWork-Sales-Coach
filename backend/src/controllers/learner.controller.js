@@ -8,6 +8,7 @@ import logger from '../config/logger.js';
 import config from '../config/index.js';
 import * as progress from '../services/learner/progress.service.js';
 import { answersToday, askAssistant, rateAnswer } from '../services/assistant/assistant.service.js';
+import * as quiz from '../services/quiz/quiz.service.js';
 
 export const listPrograms = catchAsync(async (req, res) => {
   const programs = await progress.learnerPrograms(req.user);
@@ -37,7 +38,15 @@ export const getLesson = catchAsync(async (req, res) => {
       source_refs: lesson.source_refs,
       completed: ordered[i]?.completed || false,
     },
-    module: { id: module.id, title: module.title, sort_order: module.sort_order, lessonsDone: module.lessonsDone, lessonsTotal: module.lessonsTotal },
+    module: {
+      id: module.id,
+      title: module.title,
+      sort_order: module.sort_order,
+      lessonsDone: module.lessonsDone,
+      lessonsTotal: module.lessonsTotal,
+      hasQuiz: module.hasQuiz,
+      quizPassed: module.quizPassed,
+    },
     program: view.program,
     prev: i > 0 ? { id: ordered[i - 1].id, title: ordered[i - 1].title } : null,
     next: i >= 0 && i < ordered.length - 1 && ordered[i + 1].unlocked ? { id: ordered[i + 1].id, title: ordered[i + 1].title } : null,
@@ -95,6 +104,20 @@ export const ask = async (req, res) => {
     res.end();
   }
 };
+
+// ── Module quiz (doc 09 step 4.3) ────────────────────────────────────
+
+export const quizOverview = catchAsync(async (req, res) => {
+  res.json({ success: true, ...(await quiz.quizOverview(req.user, req.params.moduleId)) });
+});
+
+export const startQuiz = catchAsync(async (req, res) => {
+  res.json({ success: true, ...(await quiz.startAttempt(req.user, req.params.moduleId)) });
+});
+
+export const submitQuiz = catchAsync(async (req, res) => {
+  res.json({ success: true, ...(await quiz.submitAttempt(req.user, req.params.attemptId, req.body.answers)) });
+});
 
 export const feedback = catchAsync(async (req, res) => {
   await rateAnswer({ user: req.user, messageId: req.body.target_id, rating: req.body.rating, comment: req.body.comment || null });

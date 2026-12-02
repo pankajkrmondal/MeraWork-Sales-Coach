@@ -23,6 +23,7 @@
     "build:objections": "node scripts/build-objections.mjs",
     "build:outline": "node scripts/build-outline.mjs",
     "build:lessons": "node scripts/build-lessons.mjs",
+    "build:questions": "node scripts/build-questions.mjs",
     "test:unit": "node --test \"src/tests/unit/*.test.js\"",
     "lint": "eslint src/"
   },

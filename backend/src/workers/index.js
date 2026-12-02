@@ -13,6 +13,7 @@ import { indexSource } from '../services/ingestion/indexSource.service.js';
 import { generateCourseOutline } from '../services/course/outline.service.js';
 import { writeLesson, writeModuleLessons } from '../services/course/lesson.service.js';
 import { mapModuleChunks } from '../services/course/courseState.service.js';
+import { buildModulePool } from '../services/quiz/questionPool.service.js';
 
 await connectDatabase();
 
@@ -27,6 +28,8 @@ async function runGenerateJob(job) {
       await mapModuleChunks(job.data.moduleId);
       return result;
     }
+    case 'question-pool':
+      return buildModulePool({ moduleId: job.data.moduleId, userId, force: Boolean(job.data.force) });
     case 'lesson':
       return writeLesson({ lessonId: job.data.lessonId, note: job.data.note || '', regenerate: true, force: Boolean(job.data.force), userId });
     default:

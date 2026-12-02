@@ -314,6 +314,8 @@ model lesson_progress {
   user_id      String   @db.Uuid
   lesson_id    String   @db.Uuid
   completed_at DateTime @default(now()) @db.Timestamptz(6)
+  /// Last time the learner went through the lesson again; relearning after a failed quiz updates it
+  reviewed_at  DateTime @default(now()) @db.Timestamptz(6)
 
   @@id([user_id, lesson_id])
 }
@@ -352,27 +354,39 @@ model module_chunks {
 
 // ── Assessment ─────────────────────────────────────────────────────
 
+/// Question pool (doc 09 steps 4.1–4.2). Status: unverified (written) →
+/// checked (passed the Tier 1 check against its lesson) or flagged (failed it, or
+/// a near-duplicate) → verified (approved by a SuperAdmin: live in quizzes) | retired.
 model questions {
-  id                  String   @id @default(uuid()) @db.Uuid
-  module_id           String   @db.Uuid
-  concept_id          String   @db.VarChar(50)
-  type                String   @db.VarChar(20) // mcq | scenario_mcq | true_false
-  difficulty          String   @db.VarChar(10) // easy | medium | hard
+  id                  String    @id @default(uuid()) @db.Uuid
+  module_id           String    @db.Uuid
+  /// The lesson the question was written from; a wrong answer sends the learner back to it
+  lesson_id           String?   @db.Uuid
+  concept_id          String    @db.VarChar(50)
+  type                String    @db.VarChar(20) // mcq | scenario_mcq | true_false
+  difficulty          String    @db.VarChar(10) // easy | medium | hard
   stem                String
   options             Json
   /// Stored as text; the server shuffles options and works out the index itself
   correct_option_text String
   explanation         String
-  segment_tags        String[] @default([])
-  source_chunk_ids    String[] @default([])
-  status              String   @default("unverified") @db.VarChar(20) // unverified | verified | flagged | retired
-  prompt_version      String?  @db.VarChar(50)
-  model               String?  @db.VarChar(100)
-  created_at          DateTime @default(now()) @db.Timestamptz(6)
+  segment_tags        String[]  @default([])
+  source_chunk_ids    String[]  @default([])
+  status              String    @default("unverified") @db.VarChar(20) // unverified | checked | flagged | verified | retired
+  /// Why it was flagged (AI check or duplicate), for the reviewer
+  check_notes         String?
+  content_hash        String?   @db.Char(64)
+  times_served        Int       @default(0)
+  prompt_version      String?   @db.VarChar(50)
+  model               String?   @db.VarChar(100)
+  approved_by         String?   @db.Uuid
+  approved_at         DateTime? @db.Timestamptz(6)
+  created_at          DateTime  @default(now()) @db.Timestamptz(6)
 
   module modules @relation(fields: [module_id], references: [id], onDelete: Cascade)
 
   @@index([module_id, status])
+  @@index([lesson_id])
 }
 
 model quiz_attempts {
@@ -385,6 +399,8 @@ model quiz_attempts {
   score         Decimal?  @db.Decimal(5, 2)
   passed        Boolean?
   weak_concepts Json?
+  /// Lesson ids to go through again before a retry (after a failed attempt)
+  relearn_lessons Json?
   started_at    DateTime  @default(now()) @db.Timestamptz(6)
   submitted_at  DateTime? @db.Timestamptz(6)
 

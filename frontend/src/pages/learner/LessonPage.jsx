@@ -83,6 +83,11 @@ export default function LessonPage() {
           ) : (
             next && <Button type="primary" icon={<ArrowRightOutlined />} onClick={() => navigate(`/learn/lessons/${next.id}`)}>Next: {next.title}</Button>
           )}
+          {module.hasQuiz && module.lessonsDone === module.lessonsTotal && (
+            <Button type={module.quizPassed ? 'default' : 'primary'} onClick={() => navigate(`/learn/modules/${module.id}/quiz`)}>
+              {module.quizPassed ? 'Module quiz (passed)' : 'Take the module quiz'}
+            </Button>
+          )}
           <Typography.Text type="secondary">Module progress: {module.lessonsDone}/{module.lessonsTotal}</Typography.Text>
         </Space>
       </Card>

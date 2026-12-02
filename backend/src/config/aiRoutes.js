@@ -21,12 +21,14 @@ export const AI_ROUTES = Object.freeze({
   course_outline: { tier: 'tier3', maxTokens: 24000, cache: 'input', timeoutMs: 420_000 },
   // One call per lesson, so "regenerate one section" is one call
   lesson_write: { tier: 'tier3', maxTokens: 6000, cache: 'input', timeoutMs: 240_000 },
-  question_pool: { tier: 'tier3', maxTokens: 12000, cache: 'input' },
+  // One call per lesson (8–10 questions), so each call stays small
+  question_pool: { tier: 'tier3', maxTokens: 8000, cache: 'input', timeoutMs: 240_000 },
   persona_card: { tier: 'tier3', maxTokens: 3000, cache: 'input' },
   sync_new_chapter: { tier: 'tier3', maxTokens: 8000, cache: 'input' },
 
   // Tier 1: high volume
-  question_verify: { tier: 'tier1', maxTokens: 800, cache: 'input' },
+  // One call per lesson, checking all its questions at once
+  question_verify: { tier: 'tier1', maxTokens: 2500, cache: 'input' },
   assistant_answer: { tier: 'tier1', maxTokens: 800, cache: 'first_turn' },
   roleplay_practice: { tier: 'tier1', maxTokens: 400, cache: 'none' },
   score_practice: { tier: 'tier1', maxTokens: 2000, cache: 'none' },

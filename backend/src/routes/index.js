@@ -126,6 +126,25 @@ router.post('/admin/lessons/:id/regenerate', ...superAdmin, validate(regenerateB
 router.post('/admin/lessons/:id/approve', ...superAdmin, course.approveLesson);
 router.get('/admin/jobs/:jobId', ...superAdmin, course.getJob);
 
+// Question pool review (doc 09 steps 4.1–4.2)
+const questionStatusFilter = z.object({ status: z.enum(['unverified', 'checked', 'flagged', 'verified', 'retired']).optional() });
+const questionEdit = z
+  .object({
+    concept_id: z.string().max(50),
+    difficulty: z.enum(['easy', 'medium', 'hard']),
+    stem: z.string().trim().min(15).max(2000),
+    options: z.array(z.string().trim().min(1).max(500)).min(2).max(4),
+    correct_option_text: z.string().trim().min(1).max(500),
+    explanation: z.string().trim().min(5).max(2000),
+  })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, 'Nothing to update');
+router.get('/admin/modules/:id/questions', ...superAdmin, validate(questionStatusFilter, 'query'), course.listQuestions);
+router.post('/admin/modules/:id/questions/build', ...superAdmin, course.buildQuestions);
+router.post('/admin/modules/:id/questions/approve', ...superAdmin, course.approveQuestions);
+router.patch('/admin/questions/:id', ...superAdmin, validate(questionEdit), course.updateQuestion);
+router.post('/admin/questions/:id/status', ...superAdmin, validate(z.object({ status: z.enum(['verified', 'retired']) })), course.setQuestionStatus);
+
 // ── Learner portal (doc 09 phase 3) ───────────────────────────────────
 // authenticate + requireActive: pending sign-ups cannot open lessons or use the AI
 const learnerAuth = [authenticate, requireActive];
@@ -148,5 +167,11 @@ router.post('/learn/lessons/:lessonId/complete', ...learnerAuth, learner.complet
 router.get('/learn/assistant/status', ...learnerAuth, learner.assistantStatus);
 router.post('/learn/assistant/ask', ...learnerAuth, assistantLimiter, validate(askSchema), learner.ask);
 router.post('/feedback', ...learnerAuth, validate(feedbackSchema), learner.feedback);
+
+// Module quiz (doc 09 step 4.3): no AI at runtime
+const submitSchema = z.object({ answers: z.record(z.string().uuid(), z.number().int().min(0).max(3).nullable()) });
+router.get('/learn/modules/:moduleId/quiz', ...learnerAuth, learner.quizOverview);
+router.post('/learn/modules/:moduleId/quiz/attempts', ...learnerAuth, learner.startQuiz);
+router.post('/learn/quiz/attempts/:attemptId/submit', ...learnerAuth, validate(submitSchema), learner.submitQuiz);
 
 export default router;

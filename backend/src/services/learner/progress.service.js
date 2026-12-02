@@ -128,7 +128,7 @@ export async function completeLesson(user, lessonId) {
   await prisma.lesson_progress.upsert({
     where: { user_id_lesson_id: { user_id: user.id, lesson_id: lesson.id } },
     create: { user_id: user.id, lesson_id: lesson.id },
-    update: {},
+    update: { reviewed_at: new Date() }, // going through it again counts as relearning
   });
   return programView(user, lesson.module.program_id);
 }
