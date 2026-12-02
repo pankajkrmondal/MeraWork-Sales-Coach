@@ -1,4 +1,4 @@
-import { App, Button, Card, Col, Progress, Row, Statistic, Table, Tabs, Typography } from 'antd';
+import { App, Button, Card, Col, Progress, Row, Space, Statistic, Switch, Table, Tabs, Typography } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import api, { errorMessage } from '../../services/api.js';
@@ -73,26 +73,78 @@ function PendingUsersPanel() {
   });
 
   return (
-    <Table
-      rowKey="id"
-      loading={isLoading}
-      dataSource={data || []}
-      locale={{ emptyText: 'No sign-ups waiting for approval' }}
-      columns={[
-        { title: 'Name', dataIndex: 'name' },
-        { title: 'Email', dataIndex: 'email' },
-        { title: 'Email verified', dataIndex: 'email_verified_at', render: (v) => (v ? 'Yes' : 'No') },
-        { title: 'Signed up', dataIndex: 'created_at', render: (v) => dayjs(v).format('DD MMM YYYY HH:mm') },
-        {
-          title: '',
-          render: (_, row) => (
-            <Button type="primary" size="small" loading={approve.isPending && approve.variables === row.id} onClick={() => approve.mutate(row.id)}>
-              Approve
-            </Button>
-          ),
-        },
-      ]}
-    />
+    <>
+      <SignupSettings />
+      <Table
+        rowKey="id"
+        loading={isLoading}
+        dataSource={data || []}
+        locale={{ emptyText: 'No sign-ups waiting for approval' }}
+        columns={[
+          { title: 'Name', dataIndex: 'name' },
+          { title: 'Email', dataIndex: 'email' },
+          { title: 'Email verified', dataIndex: 'email_verified_at', render: (v) => (v ? 'Yes' : 'No') },
+          { title: 'Signed up', dataIndex: 'created_at', render: (v) => dayjs(v).format('DD MMM YYYY HH:mm') },
+          {
+            title: '',
+            render: (_, row) => (
+              <Button
+                type="primary"
+                size="small"
+                disabled={row.source === 'self_signup' && !row.email_verified_at}
+                loading={approve.isPending && approve.variables === row.id}
+                onClick={() => approve.mutate(row.id)}
+              >
+                Approve
+              </Button>
+            ),
+          },
+        ]}
+      />
+    </>
+  );
+}
+
+/** Sign-up on/off switch and which products appear in the sign-up list (published). */
+function SignupSettings() {
+  const { message } = App.useApp();
+  const queryClient = useQueryClient();
+  const { data } = useQuery({
+    queryKey: ['signup-settings'],
+    queryFn: () => api.get('/admin/settings/signup').then((r) => r.data),
+  });
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['signup-settings'] });
+  const toggle = useMutation({
+    mutationFn: (enabled) => api.put('/admin/settings/signup', { enabled }),
+    onSuccess: (r) => { message.success(r.data.enabled ? 'Sign-up is open' : 'Sign-up is closed'); refresh(); },
+    onError: (err) => message.error(errorMessage(err)),
+  });
+  const productStatus = useMutation({
+    mutationFn: ({ id, status }) => api.patch(`/admin/products/${id}/status`, { status }),
+    onSuccess: refresh,
+    onError: (err) => message.error(errorMessage(err)),
+  });
+  if (!data) return null;
+  return (
+    <Card size="small" style={{ marginBottom: 16 }}>
+      <Space wrap size="large">
+        <Space>
+          <Switch checked={data.enabled} loading={toggle.isPending} onChange={(v) => toggle.mutate(v)} />
+          <Typography.Text>Public sign-up {data.enabled ? 'open' : 'closed'}</Typography.Text>
+        </Space>
+        {data.products.map((p) => (
+          <Space key={p.id}>
+            <Switch
+              size="small"
+              checked={p.status === 'published'}
+              loading={productStatus.isPending && productStatus.variables?.id === p.id}
+              onChange={(v) => productStatus.mutate({ id: p.id, status: v ? 'published' : 'draft' })}
+            />
+            <Typography.Text>{p.name} listed for sign-up</Typography.Text>
+          </Space>
+        ))}
+      </Space>
+    </Card>
   );
 }
 

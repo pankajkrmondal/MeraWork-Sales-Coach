@@ -5,9 +5,8 @@ import {
 } from 'antd';
 import { MinusCircleOutlined, PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 import api, { errorMessage } from '../../services/api.js';
+import Markdown from '../../components/Markdown.jsx';
 
 const MODULE_STATUS = {
   draft: { color: 'gold', label: 'outline draft' },
@@ -40,14 +39,6 @@ function useJobWatcher(productId) {
     }
   }, [data, job, message, productId, queryClient]);
   return { job, state: data?.state, watch: (id, label) => setJob({ id, label }) };
-}
-
-function Markdown({ children }) {
-  return (
-    <div className="lesson-md" style={{ lineHeight: 1.65 }}>
-      <ReactMarkdown remarkPlugins={[remarkGfm]}>{children}</ReactMarkdown>
-    </div>
-  );
 }
 
 // ── Lesson drawer: preview and edit ───────────────────────────────────

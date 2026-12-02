@@ -10,7 +10,7 @@ import { loadPrompt, renderPrompt } from '../../ai/prompts/index.js';
 import { lessonSchema } from '../../ai/schemas/lesson.js';
 import AppError from '../../utils/AppError.js';
 import { sha256 } from '../../utils/hash.js';
-import { mentionsDiscount } from '../../utils/contentGuards.js';
+import { mentionsDiscount, mentionsDiscountAmount } from '../../utils/contentGuards.js';
 import { loadProductData } from '../products/productData.js';
 
 const PROMPT = { name: 'lesson_write', version: 1 };
@@ -71,8 +71,11 @@ export function checkLessonOutput(output, allowedUrls) {
   const invented = output.source_urls.filter((u) => !allowed.has(u));
   if (invented.length) warnings.push(`Removed source URLs that were not supplied: ${invented.join(', ')}`);
   if (!sourceUrls.length && allowedUrls.length) warnings.push('The lesson cites no source page.');
-  if (mentionsDiscount(`${output.content_md}\n${output.key_points.join('\n')}`)) {
-    warnings.push('Mentions a discount or promotion: edit before approving.');
+  const pricingText = `${output.content_md}\n${output.key_points.join('\n')}`;
+  if (mentionsDiscountAmount(pricingText)) {
+    warnings.push('States a discount amount: remove it before approving (approval is blocked until then).');
+  } else if (mentionsDiscount(pricingText)) {
+    warnings.push('Mentions discounts: check it only says that none are offered.');
   }
   const words = output.content_md.split(/\s+/).filter(Boolean).length;
   if (words < 250) warnings.push(`Short lesson (${words} words).`);

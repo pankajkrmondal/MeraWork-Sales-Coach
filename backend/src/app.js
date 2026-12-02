@@ -30,7 +30,12 @@ app.use(
 );
 app.use(morgan(':method :url :status :res[content-length] - :response-time ms', { stream: morganStream }));
 app.use(express.json({ limit: '2mb' }));
-app.use(compression());
+// Streamed answers (server-sent events) must not be buffered by compression
+app.use(
+  compression({
+    filter: (req, res) => !String(res.getHeader('Content-Type') || '').includes('text/event-stream') && compression.filter(req, res),
+  }),
+);
 
 app.use('/api', apiLimiter, apiRouter);
 

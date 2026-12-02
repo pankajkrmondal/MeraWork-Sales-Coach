@@ -20,6 +20,24 @@ export const loginLimiter = rateLimit({
   message: message('Too many login attempts. Please try again in 15 minutes.'),
 });
 
+/** Email-code checks per IP: enough for typos, too few to guess a 6-digit code. */
+export const verifyLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: message('Too many attempts. Please try again in 15 minutes.'),
+});
+
+/** Learning Assistant bursts per IP (the daily per-learner limit is applied in the service). */
+export const assistantLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 10,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: message('You are asking very quickly. Please wait a moment.'),
+});
+
 /** Public sign-up per IP (doc 09, step 3.3). */
 export const signupLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,

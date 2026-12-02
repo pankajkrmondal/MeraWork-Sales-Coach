@@ -3,6 +3,16 @@ import assert from 'node:assert/strict';
 import { isCoursePage, normalizeOutline, pageHeadings } from '../../services/course/outline.service.js';
 import { checkLessonOutput, rankObjections } from '../../services/course/lesson.service.js';
 
+test('discount guard: advice against discounts passes, amounts are caught', async () => {
+  const { mentionsDiscountAmount } = await import('../../utils/contentGuards.js');
+  for (const ok of ['Never offer discounts, coupons or special deals.', 'There are no discounts to offer.', 'Yearly is $3 instead of $4 per user per month.']) {
+    assert.equal(mentionsDiscountAmount(ok), false, ok);
+  }
+  for (const bad of ['Get 20% off this month.', 'We gave them a 15% discount.', 'A discount of ₹50 per user.', 'Offer $1 off per seat.', 'a 10% promotional rate']) {
+    assert.equal(mentionsDiscountAmount(bad), true, bad);
+  }
+});
+
 test('rankObjections: own pages first, then module segments, approved before draft, capped', () => {
   const o = (id, urls, tags, status = 'draft') => ({ id, source_urls: urls, segment_tags: tags, status });
   const list = [

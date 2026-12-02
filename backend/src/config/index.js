@@ -115,13 +115,16 @@ const config = {
     timezone: 'Asia/Kolkata',
   },
 
+  // Email through Microsoft Graph (Outlook), the same Azure app and sender
+  // mailbox as the ATS (client-credentials flow, Mail.Send)
   email: {
-    smtpHost: env('SC_SMTP_HOST'),
-    smtpPort: envInt('SC_SMTP_PORT', 587),
-    smtpUser: env('SC_SMTP_USER'),
-    smtpPassword: env('SC_SMTP_PASSWORD'),
-    from: env('SC_EMAIL_FROM'),
+    msTenantId: env('SC_MS_TENANT_ID'),
+    msClientId: env('SC_MS_CLIENT_ID'),
+    msClientSecret: env('SC_MS_CLIENT_SECRET'),
+    sender: env('SC_MS_SENDER_EMAIL'),
     alertRecipients: envList('SC_ALERT_EMAILS'),
+    // Non-production only: send every email to this address instead (doc 09 section 2.1)
+    redirectTo: isProd ? '' : env('SC_EMAIL_REDIRECT_TO'),
   },
 
   seed: {

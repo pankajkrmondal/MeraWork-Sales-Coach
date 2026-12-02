@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { Alert, Button, Card, Form, Input, Typography } from 'antd';
+import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext.jsx';
-import { errorMessage } from '../services/api.js';
+import api, { errorMessage } from '../services/api.js';
 import { homePathFor } from '../constants/roles.js';
 
 const APP_NAME = import.meta.env.VITE_APP_NAME || 'MeraWork Sales Coach';
@@ -12,6 +13,11 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const { data: signup } = useQuery({
+    queryKey: ['signup-status'],
+    queryFn: () => api.get('/auth/signup-status').then((r) => r.data),
+    staleTime: 60_000,
+  });
 
   if (user) return <Navigate to={homePathFor(user.role)} replace />;
 
@@ -47,6 +53,11 @@ export default function LoginPage() {
             Log in
           </Button>
         </Form>
+        {signup?.enabled && signup.products.length > 0 && (
+          <Typography.Paragraph style={{ marginTop: 16, marginBottom: 0, textAlign: 'center' }}>
+            New here? <Link to="/signup">Create an account</Link>
+          </Typography.Paragraph>
+        )}
       </Card>
     </div>
   );

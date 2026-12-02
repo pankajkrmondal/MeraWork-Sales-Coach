@@ -2,9 +2,10 @@ import { Router } from 'express';
 import { z } from 'zod';
 import prisma from '../config/database.js';
 import config from '../config/index.js';
-import { authenticate, requireRole } from '../middleware/auth.js';
+import { authenticate, requireActive, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
-import { loginLimiter, signupLimiter } from '../middleware/rateLimits.js';
+import { assistantLimiter, loginLimiter, signupLimiter, verifyLimiter } from '../middleware/rateLimits.js';
+import * as learner from '../controllers/learner.controller.js';
 import { ROLES } from '../config/roles.js';
 import * as auth from '../controllers/auth.controller.js';
 import * as admin from '../controllers/admin.controller.js';
@@ -30,8 +31,19 @@ router.get('/health', async (req, res) => {
 const loginSchema = z.object({ email: z.string().email(), password: z.string().min(1) });
 router.post('/auth/login', loginLimiter, validate(loginSchema), auth.login);
 router.get('/auth/me', authenticate, auth.me);
-router.post('/auth/register', signupLimiter, auth.register);
-router.post('/auth/verify-email', signupLimiter, auth.verifyEmail);
+// Public sign-up (doc 09 step 3.3): rate-limited per IP
+const registerSchema = z.object({
+  name: z.string().trim().min(2).max(200),
+  email: z.string().trim().email().max(255),
+  password: z.string().min(8, 'Use at least 8 characters').max(200),
+  productId: z.string().uuid(),
+});
+const verifySchema = z.object({ email: z.string().trim().email(), code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code') });
+const resendSchema = z.object({ email: z.string().trim().email() });
+router.get('/auth/signup-status', auth.signupStatus);
+router.post('/auth/register', signupLimiter, validate(registerSchema), auth.register);
+router.post('/auth/resend-code', signupLimiter, validate(resendSchema), auth.resendCode);
+router.post('/auth/verify-email', verifyLimiter, validate(verifySchema), auth.verifyEmail);
 
 // ── Public certificate verification (QR code) ─────────────────────────
 router.get('/verify/:code', verifyCertificate);
@@ -43,6 +55,9 @@ router.post('/admin/products/:productId/sync', ...superAdmin, admin.runSyncNow);
 router.get('/admin/users/pending', ...superAdmin, admin.pendingUsers);
 router.post('/admin/users/:userId/approve', ...superAdmin, admin.approveUser);
 router.get('/admin/content-updates', ...superAdmin, admin.contentUpdates);
+router.get('/admin/settings/signup', ...superAdmin, admin.signupSettings);
+router.put('/admin/settings/signup', ...superAdmin, validate(z.object({ enabled: z.boolean() })), admin.updateSignupSetting);
+router.patch('/admin/products/:productId/status', ...superAdmin, validate(z.object({ status: z.enum(['draft', 'published']) })), admin.updateProductStatus);
 
 // Content review: segment profiles and the objection library
 router.get('/admin/products', ...superAdmin, content.listProducts);
@@ -111,7 +126,27 @@ router.post('/admin/lessons/:id/regenerate', ...superAdmin, validate(regenerateB
 router.post('/admin/lessons/:id/approve', ...superAdmin, course.approveLesson);
 router.get('/admin/jobs/:jobId', ...superAdmin, course.getJob);
 
-// Learner AI routes (assistant, quiz, roleplay) go here with
-// [authenticate, requireActive] so pending sign-ups cannot use the AI.
+// ── Learner portal (doc 09 phase 3) ───────────────────────────────────
+// authenticate + requireActive: pending sign-ups cannot open lessons or use the AI
+const learnerAuth = [authenticate, requireActive];
+const askSchema = z.object({
+  programId: z.string().uuid(),
+  moduleId: z.string().uuid().nullish(),
+  threadId: z.string().uuid().nullish(),
+  question: z.string().trim().min(2, 'Type a question').max(1000, 'Keep the question under 1,000 characters'),
+});
+const feedbackSchema = z.object({
+  target_type: z.literal('answer'),
+  target_id: z.string().uuid(),
+  rating: z.union([z.literal(1), z.literal(-1)]),
+  comment: z.string().trim().max(1000).optional(),
+});
+router.get('/learn/programs', ...learnerAuth, learner.listPrograms);
+router.get('/learn/programs/:programId', ...learnerAuth, learner.getProgram);
+router.get('/learn/lessons/:lessonId', ...learnerAuth, learner.getLesson);
+router.post('/learn/lessons/:lessonId/complete', ...learnerAuth, learner.completeLesson);
+router.get('/learn/assistant/status', ...learnerAuth, learner.assistantStatus);
+router.post('/learn/assistant/ask', ...learnerAuth, assistantLimiter, validate(askSchema), learner.ask);
+router.post('/feedback', ...learnerAuth, validate(feedbackSchema), learner.feedback);
 
 export default router;

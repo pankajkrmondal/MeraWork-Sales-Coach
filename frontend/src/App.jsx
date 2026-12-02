@@ -6,6 +6,8 @@ import AppLayout from './layouts/AppLayout.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import NotFound from './pages/NotFound.jsx';
 import LearnerDashboard from './pages/learner/LearnerDashboard.jsx';
+import LessonPage from './pages/learner/LessonPage.jsx';
+import SignupPage from './pages/SignupPage.jsx';
 import AdminHome from './pages/admin/AdminHome.jsx';
 import TeamReadiness from './pages/manager/TeamReadiness.jsx';
 import VerifyCertificate from './pages/verify/VerifyCertificate.jsx';
@@ -29,6 +31,7 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/signup" element={<SignupPage />} />
       {/* Public: the certificate QR code opens this page */}
       <Route path="/verify/:code" element={<VerifyCertificate />} />
 
@@ -40,6 +43,7 @@ export default function App() {
         }
       >
         <Route path="/learn" element={<LearnerDashboard />} />
+        <Route path="/learn/lessons/:lessonId" element={<LessonPage />} />
         <Route
           path="/manager"
           element={

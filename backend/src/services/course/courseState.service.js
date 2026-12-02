@@ -7,7 +7,7 @@
  */
 import prisma from '../../config/database.js';
 import AppError from '../../utils/AppError.js';
-import { mentionsDiscount } from '../../utils/contentGuards.js';
+import { mentionsDiscountAmount } from '../../utils/contentGuards.js';
 
 /** Replaces the module's chunk mapping with the live chunks of its lessons' pages. */
 export async function mapModuleChunks(moduleId) {
@@ -54,8 +54,9 @@ export async function approveOutline({ programId, userId }) {
 export async function approveLesson({ lessonId, userId }) {
   const lesson = await prisma.lessons.findUniqueOrThrow({ where: { id: lessonId }, include: { module: true } });
   if (!lesson.content_md.trim()) throw new AppError('This lesson has not been written yet.', 409);
-  if (mentionsDiscount(lesson.content_md)) {
-    throw new AppError('The lesson mentions a discount or promotion. Edit it before approving.', 409);
+  // Advice such as "never offer discounts" is fine; a discount amount is not (doc 13, pricing decision)
+  if (mentionsDiscountAmount(`${lesson.content_md}\n${(lesson.key_points || []).join('\n')}`)) {
+    throw new AppError('The lesson states a discount amount. Remove it before approving: only the public price list may be taught.', 409);
   }
   return prisma.lessons.update({
     where: { id: lesson.id },
