@@ -60,6 +60,52 @@ sales-coach/
 
 Ports 5100 and 5174 are chosen so Sales Coach can run next to the ATS (5000 and 5173) on the same machine.
 
+## Deploy (staging and production)
+
+Same steps as PEA. Each environment runs two PM2 processes, the API (`*-backend`) and the BullMQ worker (`*-worker`); see `backend/ecosystem.config.cjs`. The env files are not in git: put `frontend/.env.<env>` and `backend/.env.<env>` on the server first. Production uses `SC_PORT=5101`, the `salescoach_prod` database and its own JWT secret.
+
+Unlike PEA, Sales Coach owns its database, so `prisma/schema.prisma` is the source of truth: use `db:push`, never `prisma db pull`. If a push would drop data, Prisma stops and asks; review the change, don't add `--accept-data-loss` blindly.
+
+**Staging**
+
+```bash
+cd /var/www/html/salescoach-staging-aapnainfotech/frontend
+npm ci
+npm run build:staging        # → dist/
+
+cd /var/www/html/salescoach-staging-aapnainfotech/backend
+npm ci
+npm run db:extensions:staging   # first deploy only (needs a DB user allowed to CREATE EXTENSION)
+npm run db:push:staging         # sync tables with prisma/schema.prisma
+npx prisma generate
+npm run db:seed:staging         # first deploy only
+pm2 start ecosystem.config.cjs --only "sales-coach-staging-backend,sales-coach-staging-worker"
+pm2 save
+pm2 logs sales-coach-staging-backend --lines 50
+pm2 reload sales-coach-staging-backend sales-coach-staging-worker
+```
+
+**Production**
+
+```bash
+cd /var/www/html/salescoach-production-aapnainfotech/frontend
+npm ci
+npm run build:prod           # → dist/
+
+cd /var/www/html/salescoach-production-aapnainfotech/backend
+npm ci
+npm run db:extensions:prod      # first deploy only
+npm run db:push:prod
+npx prisma generate
+npm run db:seed:prod            # first deploy only
+pm2 start ecosystem.config.cjs --only "sales-coach-prod-backend,sales-coach-prod-worker"
+pm2 save
+pm2 logs sales-coach-prod-backend --lines 50
+pm2 reload sales-coach-prod-backend sales-coach-prod-worker
+```
+
+`pm2 start` is needed only the first time; on later deploys `pm2 reload` picks up the new code. Use `npm ci` (not `npm ci --omit=dev`) because `prisma` and `cross-env` are dev dependencies.
+
 ## Rules that keep cost and quality under control
 
 - **No code outside `backend/src/ai/` calls a model.** Everything goes through `callAI()` in `ai/gateway.js`, which applies caching, budget caps, schema validation, logging and same-tier fallback.
