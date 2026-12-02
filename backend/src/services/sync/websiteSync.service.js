@@ -5,13 +5,12 @@
  *   1. read the sitemap; skip excluded paths (blog, wp-admin, …)
  *   2. fetch only pages that are new or whose <lastmod> changed
  *   3. compare the cleaned text hash; unchanged text costs nothing
- *   4. store the new text and (on nightly runs) queue a content update for the
- *      SuperAdmin. Nothing is ever auto-published.
- *
- * Still to build (doc 11, section 5, steps 3–5): re-index changed pages with
- * indexSource(), classify each change with the `sync_classify` route, draft a
- * chapter for new features with `sync_new_chapter`, and flag affected lessons
- * and questions. Then send the daily summary email.
+ *   4. store the new text and (on nightly runs) queue one approval item per new
+ *      or changed page, classified, with affected lessons and questions and, for
+ *      a new feature, a draft lesson (syncChanges.service.js); pages that left
+ *      the sitemap are queued as removed
+ *   5. email the SuperAdmins a summary when there is something to review
+ * Nothing is ever auto-published: chunks change only when an item is approved.
  */
 import prisma from '../../config/database.js';
 import config from '../../config/index.js';
@@ -20,23 +19,32 @@ import { sha256 } from '../../utils/hash.js';
 import { fetchSitemapUrls, isExcluded, urlGroup } from '../ingestion/sitemap.js';
 import { fetchText } from '../ingestion/fetchPage.js';
 import { extractTitle, htmlToText } from '../ingestion/htmlToText.js';
+import { queuePageChange, queueRemovedPages, sendSyncSummary } from './syncChanges.service.js';
 
 const PAGE_DELAY_MS = 300; // be polite to the website
+// A sitemap that suddenly lists far fewer pages is more likely broken than pruned
+const MIN_SITEMAP_SHARE_FOR_REMOVALS = 0.8;
 
 /**
  * @param {string} productId
- * @param {{ initial?: boolean }} [options] initial=true for the first ingest: no approval items are created
+ * @param {{ initial?: boolean, email?: boolean }} [options]
+ *   initial=true for the first ingest: no approval items are created
+ *   email=false skips the summary email (manual runs and tests)
  */
-export async function syncWebsiteSources(productId, { initial = false } = {}) {
+export async function syncWebsiteSources(productId, { initial = false, email = true } = {}) {
   const product = await prisma.products.findUniqueOrThrow({ where: { id: productId } });
+  const program = await prisma.programs.findFirst({ where: { product_id: productId, type: 'sales' } });
   const sitemapUrl = product.sitemap_url || config.content.sitemapUrl;
   const exclude = [...config.content.defaultExcludePaths, ...(Array.isArray(product.exclude_paths) ? product.exclude_paths : [])];
 
   const run = await prisma.sync_runs.create({ data: { product_id: productId } });
-  const stats = { checked: 0, changed: 0, added: 0, unchangedText: 0, failed: 0 };
+  const stats = { checked: 0, changed: 0, added: 0, unchangedText: 0, failed: 0, queued: 0, removed: 0 };
+  const updates = [];
+  let costUsd = 0;
 
   try {
-    const pages = (await fetchSitemapUrls(sitemapUrl)).filter((p) => !isExcluded(p.url, exclude));
+    const listed = await fetchSitemapUrls(sitemapUrl);
+    const pages = listed.filter((p) => !isExcluded(p.url, exclude));
     const existing = new Map(
       (await prisma.kb_sources.findMany({ where: { product_id: productId, source_type: 'website' } })).map((s) => [s.url, s]),
     );
@@ -88,17 +96,27 @@ export async function syncWebsiteSources(productId, { initial = false } = {}) {
       else stats.added += 1;
 
       if (!initial) {
-        await prisma.content_updates.create({
-          data: {
-            product_id: productId,
-            source_id: source.id,
-            url: page.url,
-            change_type: known ? 'changed_fact' : 'new_page', // refined later by the sync_classify route
-            summary: known ? `Page text changed: ${title || page.url}` : `New page: ${title || page.url}`,
-          },
-        });
+        try {
+          const update = await queuePageChange({ product, program, source, oldText: known?.text || '', isNew: !known });
+          updates.push(update);
+          costUsd += Number(update.proposal?.cost_usd || 0);
+          stats.queued += 1;
+        } catch (err) {
+          logger.error('Sync: could not queue the change', { url: page.url, error: err.message });
+        }
       }
       await new Promise((r) => setTimeout(r, PAGE_DELAY_MS));
+    }
+
+    if (!initial) {
+      const known = [...existing.values()].filter((s) => s.status === 'active').length;
+      if (known && pages.length >= known * MIN_SITEMAP_SHARE_FOR_REMOVALS) {
+        const removed = await queueRemovedPages(product, listed.map((p) => p.url));
+        stats.removed = removed.length;
+        updates.push(...removed);
+      } else if (known) {
+        logger.warn('Sync: sitemap lists far fewer pages than before; removals not queued', { sitemap: pages.length, known });
+      }
     }
 
     await prisma.sync_runs.update({
@@ -108,11 +126,19 @@ export async function syncWebsiteSources(productId, { initial = false } = {}) {
         pages_checked: stats.checked,
         pages_changed: stats.changed,
         pages_new: stats.added,
+        cost_usd: costUsd,
         status: 'done',
       },
     });
-    logger.info('Website sync finished', { productId, initial, ...stats });
-    return stats;
+    if (!initial && email) {
+      try {
+        stats.email = await sendSyncSummary({ product, stats, updates });
+      } catch (err) {
+        logger.error('Sync: summary email failed', { error: err.message });
+      }
+    }
+    logger.info('Website sync finished', { productId, initial, ...stats, costUsd });
+    return { ...stats, costUsd, updateIds: updates.map((u) => u.id) };
   } catch (err) {
     await prisma.sync_runs.update({
       where: { id: run.id },

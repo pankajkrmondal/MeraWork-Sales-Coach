@@ -26,6 +26,15 @@ export const finishSession = catchAsync(async (req, res) => {
   res.json({ success: true, ...(await roleplay.finishSession(req.user, req.params.sessionId)) });
 });
 
+/** Scorecard of a call; starts scoring a finished, unscored call of one's own. */
+export const getEvaluation = catchAsync(async (req, res) => {
+  res.json({ success: true, ...(await roleplay.getEvaluation(req.user, req.params.sessionId)) });
+});
+
+export const rescore = catchAsync(async (req, res) => {
+  res.status(202).json({ success: true, ...(await roleplay.rescore(req.user, req.params.sessionId)) });
+});
+
 /**
  * Streams the buyer's reply as server-sent events:
  *   delta { text }            pieces of the reply (the state line is never sent)

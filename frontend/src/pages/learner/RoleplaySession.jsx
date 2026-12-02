@@ -8,6 +8,44 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import api, { errorMessage, postStream } from '../../services/api.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { BuyerCard, END_REASON } from './RoleplayHub.jsx';
+import Scorecard from '../../components/Scorecard.jsx';
+
+/** Scorecard of an ended call; the page refreshes it while scoring runs. */
+function SessionScorecard({ sessionId, programId }) {
+  const { message } = App.useApp();
+  const queryClient = useQueryClient();
+  const [retrying, setRetrying] = useState(false);
+  const { data, error } = useQuery({
+    queryKey: ['roleplay-evaluation', sessionId],
+    queryFn: () => api.get(`/learn/roleplay/sessions/${sessionId}/evaluation`).then((r) => r.data),
+    refetchInterval: (q) => {
+      const d = q.state.data;
+      return d?.scorable && (!d.evaluation || d.evaluation.status === 'pending') ? 4000 : false;
+    },
+  });
+  useEffect(() => {
+    if (data?.evaluation?.status === 'done') {
+      queryClient.invalidateQueries({ queryKey: ['roleplay-hub', programId] });
+      queryClient.invalidateQueries({ queryKey: ['readiness', programId] });
+    }
+  }, [data?.evaluation?.status, programId, queryClient]);
+
+  async function retry() {
+    setRetrying(true);
+    try {
+      await api.post(`/learn/roleplay/sessions/${sessionId}/evaluation`);
+      await queryClient.invalidateQueries({ queryKey: ['roleplay-evaluation', sessionId] });
+    } catch (err) {
+      message.error(errorMessage(err));
+    } finally {
+      setRetrying(false);
+    }
+  }
+
+  if (error) return <Alert type="error" showIcon message={errorMessage(error)} />;
+  if (!data) return <Spin />;
+  return <Scorecard evaluation={data.evaluation} scorable={data.scorable} reason={data.reason} onRetry={retry} retrying={retrying} />;
+}
 
 const STAGES = ['discovery', 'pitch', 'objections', 'close'];
 const STAGE_HELP = {
@@ -200,8 +238,13 @@ export default function RoleplaySession() {
                 <Result
                   status={state.end_reason === 'next_step' ? 'success' : 'info'}
                   title={state.status === 'active' ? 'Call in progress' : `Call ended: ${ended?.text || state.status}`}
-                  subTitle={state.status === 'active' ? null : 'Your scorecard with feedback on each skill will appear here once scoring is switched on.'}
-                  extra={<Button onClick={() => navigate(`/learn/programs/${data.session.programId}/roleplay`)}>Back to roleplay</Button>}
+                  subTitle={state.status === 'active' ? null : 'Your scorecard is below.'}
+                  extra={(
+                    <Space>
+                      <Button onClick={() => navigate(`/learn/programs/${data.session.programId}/roleplay`)}>Back to roleplay</Button>
+                      {own && <Button onClick={() => navigate(`/learn/programs/${data.session.programId}/readiness`)}>My readiness</Button>}
+                    </Space>
+                  )}
                   style={{ padding: 8 }}
                 />
               )}
@@ -209,6 +252,11 @@ export default function RoleplaySession() {
           </Card>
         </Col>
       </Row>
+      {state.status !== 'active' && (
+        <div style={{ marginTop: 16 }}>
+          <SessionScorecard sessionId={sessionId} programId={data.session.programId} />
+        </div>
+      )}
     </>
   );
 }

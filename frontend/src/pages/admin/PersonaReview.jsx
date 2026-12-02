@@ -159,6 +159,11 @@ function RoleplaySettings({ productId, program }) {
           <Switch checked={s.practice_requires_course !== false} loading={update.isPending} onChange={(v) => update.mutate({ practice_requires_course: v })} />
           <Typography.Text>Practice opens only after every module is complete</Typography.Text>
         </Space>
+        <Space>
+          <Switch checked={s.scoring_confirmed === true} loading={update.isPending} onChange={(v) => update.mutate({ scoring_confirmed: v })} />
+          <Typography.Text>Scoring confirmed by a sales lead</Typography.Text>
+          <Typography.Text type="secondary">(off: new certificates are marked "Pilot")</Typography.Text>
+        </Space>
       </Space>
     </Card>
   );
@@ -185,6 +190,7 @@ function SessionsPanel({ productId }) {
         { title: 'Turns', dataIndex: 'turns' },
         { title: 'Stage', dataIndex: 'stage' },
         { title: 'Result', render: (_, r) => (r.status === 'active' ? <Tag color="processing">active</Tag> : r.end_reason || r.status) },
+        { title: 'Score', render: (_, r) => (r.score !== null ? `${r.score}%` : r.scoring || '–') },
       ]}
     />
   );

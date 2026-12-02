@@ -13,12 +13,15 @@
  * stored only after the reply succeeded, so a failed call costs the learner
  * nothing. The buyer's reply to the last allowed message closes the call;
  * the buyer can also close it (next step agreed, or call ended).
- * Scoring of finished sessions comes in Sprint 7.
+ * A finished call is scored in the background (services/scoring); a passed
+ * certification call can issue the certificate.
  */
 import prisma from '../../config/database.js';
 import config from '../../config/index.js';
 import logger from '../../config/logger.js';
-import { ADMIN_ROLES } from '../../config/roles.js';
+import { ADMIN_ROLES, REVIEW_ROLES } from '../../config/roles.js';
+import { isScorable, startScoring } from '../scoring/evaluation.service.js';
+import { issueCertificateIfEligible } from '../scoring/certificate.service.js';
 import { InvalidOutputError, ProviderError } from '../../ai/errors.js';
 import AppError from '../../utils/AppError.js';
 import { istPeriodStart } from '../../utils/time.js';
@@ -29,7 +32,27 @@ import { buildPersona, PERSONA_DIMENSIONS } from './persona.service.js';
 import { buyerSystemPrompt, buyerTurn, toMessages } from './buyer.js';
 
 const isAdmin = (user) => ADMIN_ROLES.includes(user.role);
+const isReviewer = (user) => REVIEW_ROLES.includes(user.role);
 const sessionMaxMs = () => config.limits.roleplaySessionHours * 3600 * 1000;
+
+/** After scoring: a learner's certification call may complete the certificate. */
+async function afterScored({ session }) {
+  if (session.mode === 'certification' && !session.is_preview) {
+    await issueCertificateIfEligible(session.user_id, session.persona.program_id);
+  }
+}
+
+/** Starts scoring a finished call in the background, if it is long enough. Never throws. */
+export async function scoreInBackground(sessionId, { force = false } = {}) {
+  try {
+    const session = await prisma.roleplay_sessions.findUnique({ where: { id: sessionId }, include: { turns: { select: { speaker: true } } } });
+    if (!session || !isScorable(session).ok) return null;
+    return await startScoring(sessionId, { force, onScored: afterScored });
+  } catch (err) {
+    logger.error('Could not start scoring', { sessionId, error: err.message });
+    return null;
+  }
+}
 
 /** Pure gate rules, unit-tested. */
 export function roleplayGates({ totals, settings = {}, admin = false }) {
@@ -70,6 +93,8 @@ function sessionSummary(s) {
     ended_at: s.ended_at,
     persona: publicPersona(s.persona),
     turns: s._count?.turns ?? 0,
+    scoring: s.evaluation?.status || null,
+    score: s.evaluation?.status === 'done' && s.evaluation.overall !== null ? Number(s.evaluation.overall) : null,
   };
 }
 
@@ -99,7 +124,7 @@ export async function roleplayHub(user, programId) {
     sessionsToday(user.id, 'certification'),
     prisma.roleplay_sessions.findMany({
       where: { user_id: user.id, persona: { program_id: programId } },
-      include: { persona: true, _count: { select: { turns: true } } },
+      include: { persona: true, _count: { select: { turns: true } }, evaluation: { select: { status: true, overall: true } } },
       orderBy: { started_at: 'desc' },
       take: 20,
     }),
@@ -182,8 +207,8 @@ async function loadSession(user, sessionId, { forWrite = false } = {}) {
       user: { select: { id: true, name: true } },
     },
   });
-  // Admins may read any session of their organisation (realism review); only the owner may talk
-  if (!session || (session.user_id !== user.id && (forWrite || !isAdmin(user)))) throw new AppError('Roleplay not found.', 404);
+  // Admins and sales managers may read any session of their organisation; only the owner may talk
+  if (!session || (session.user_id !== user.id && (forWrite || !isReviewer(user)))) throw new AppError('Roleplay not found.', 404);
   return session;
 }
 
@@ -268,6 +293,7 @@ export async function sendTurn({ user, sessionId, text, onDelta, signal }) {
       data: { stage, ...(end ? { status: 'finished', end_reason: end, ended_at: new Date() } : {}) },
     }),
   ]);
+  if (end) void scoreInBackground(session.id);
 
   return {
     turn: { id: buyer.id, turn_index: buyer.turn_index, speaker: 'counterpart', content: buyer.content, stage: result.stage },
@@ -285,8 +311,65 @@ export async function finishSession(user, sessionId) {
         ? { status: 'finished', end_reason: 'learner_ended', ended_at: new Date() }
         : { status: 'abandoned', end_reason: 'learner_ended', ended_at: new Date() },
     });
+    if (session.turns.length) void scoreInBackground(session.id);
   }
   return getSession(user, sessionId);
+}
+
+/**
+ * The scorecard of a call (doc 08: GET /evaluations/{id}). Opening a finished,
+ * unscored call of one's own starts scoring (covers expired calls and restarts).
+ * Learners do not see the hidden-objection list of a certification buyer, so the
+ * certification call stays unseen for retries.
+ */
+export async function getEvaluation(user, sessionId) {
+  const session = await loadSession(user, sessionId);
+  const own = session.user_id === user.id;
+  const scorable = isScorable(session);
+  let evaluation = await prisma.evaluations.findUnique({ where: { session_id: session.id } });
+  const stale = evaluation?.status === 'pending' && Date.now() - evaluation.updated_at.getTime() > 10 * 60 * 1000;
+  if (scorable.ok && own && (!evaluation || stale)) {
+    evaluation = (await scoreInBackground(session.id)) || evaluation;
+  }
+  return { scorable: scorable.ok, reason: scorable.ok ? null : scorable.reason, evaluation: evaluationView(evaluation, { session, user }) };
+}
+
+/** Scores again: the owner after a failure; reviewers (admins) also to re-check a done scorecard (calibration). */
+export async function rescore(user, sessionId) {
+  const session = await loadSession(user, sessionId);
+  const scorable = isScorable(session);
+  if (!scorable.ok) throw new AppError(scorable.reason, 409);
+  const existing = await prisma.evaluations.findUnique({ where: { session_id: session.id } });
+  const force = isAdmin(user);
+  if (session.user_id !== user.id && !force) throw new AppError('Roleplay not found.', 404);
+  if (existing?.status === 'done' && !force) throw new AppError('This call is already scored.', 409);
+  const evaluation = await scoreInBackground(session.id, { force });
+  return { evaluation: evaluationView(evaluation, { session, user }) };
+}
+
+export function evaluationView(e, { session, user }) {
+  if (!e) return null;
+  const reviewer = isReviewer(user) && session.user_id !== user.id;
+  const hideObjections = session.mode === 'certification' && !isReviewer(user);
+  const feedback = { ...(e.feedback || {}) };
+  if (hideObjections) delete feedback.objections;
+  const passMark = Number(session.persona?.program?.settings?.overall_pass_mark) || 80;
+  return {
+    id: e.id,
+    status: e.status,
+    error: e.status === 'failed' ? 'Scoring did not finish. Please try again in a minute.' : null,
+    overall: e.overall === null ? null : Number(e.overall),
+    passMark,
+    band: e.overall === null ? null : Number(e.overall) >= passMark ? 'ready' : 'training_required',
+    dimensions: e.dimension_scores || [],
+    feedback,
+    mode: session.mode,
+    // Run-to-run spread, for reviewers checking scoring consistency
+    runs: isReviewer(user) ? (e.runs || []).map((r) => ({ overall: r.overall, scores: r.scores, model: r.model })) : undefined,
+    model: isReviewer(user) ? e.model : undefined,
+    reviewer,
+    updated_at: e.updated_at,
+  };
 }
 
 /** Thumbs up/down on a buyer reply (doc 08: feedback on a roleplay turn). */

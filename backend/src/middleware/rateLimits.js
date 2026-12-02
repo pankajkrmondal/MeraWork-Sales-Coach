@@ -29,6 +29,15 @@ export const verifyLimiter = rateLimit({
   message: message('Too many attempts. Please try again in 15 minutes.'),
 });
 
+/** Public certificate checks per IP (QR page): plenty for people, too few to scan codes. */
+export const certificateLookupLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 60,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: message('Too many checks. Please try again in 15 minutes.'),
+});
+
 /** Learning Assistant bursts per IP (the daily per-learner limit is applied in the service). */
 export const assistantLimiter = rateLimit({
   windowMs: 60 * 1000,

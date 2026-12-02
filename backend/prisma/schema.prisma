@@ -458,10 +458,10 @@ model roleplay_sessions {
   started_at DateTime  @default(now()) @db.Timestamptz(6)
   ended_at   DateTime? @db.Timestamptz(6)
 
-  user        users            @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  persona     personas         @relation(fields: [persona_id], references: [id])
-  turns       roleplay_turns[]
-  evaluations evaluations[]
+  user       users            @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  persona    personas         @relation(fields: [persona_id], references: [id])
+  turns      roleplay_turns[]
+  evaluation evaluations?
 }
 
 model roleplay_turns {
@@ -479,20 +479,26 @@ model roleplay_turns {
   @@unique([session_id, turn_index])
 }
 
+/// One scorecard per roleplay session (doc 09 step 6.1). Status: pending
+/// (scoring running) → done | failed. A rescore updates the same row.
 model evaluations {
   id               String   @id @default(uuid()) @db.Uuid
-  session_id       String   @db.Uuid
-  /// [{ key, score, evidence_quote, reason }] — median per dimension for certification
-  dimension_scores Json
+  session_id       String   @unique @db.Uuid
+  status           String   @default("done") @db.VarChar(20) // pending | done | failed
+  /// [{ key, name, score, evidence_quote, reason }] — median per dimension for certification
+  dimension_scores Json     @default("[]")
   /// Computed in code from dimension weights, never by the model
-  overall          Decimal  @db.Decimal(5, 2)
-  /// strengths, improvements, factual_errors, recommended_module_ids (from the median run)
-  feedback         Json
+  overall          Decimal? @db.Decimal(5, 2)
+  /// summary, strengths, improvements, factual_errors, objections, recommended_modules (from the median run)
+  feedback         Json     @default("{}")
   /// All scoring runs, kept for variance checks
   runs             Json     @default("[]")
   model            String?  @db.VarChar(100)
   prompt_version   String?  @db.VarChar(50)
+  cost_usd         Decimal  @default(0) @db.Decimal(10, 5)
+  error            String?
   created_at       DateTime @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime @default(now()) @updatedAt @db.Timestamptz(6)
 
   session roleplay_sessions @relation(fields: [session_id], references: [id], onDelete: Cascade)
 }
@@ -507,10 +513,16 @@ model certificates {
   is_pilot   Boolean  @default(true)
   status     String   @default("valid") @db.VarChar(20) // valid | revoked
   overall    Decimal  @db.Decimal(5, 2)
+  /// { dimensions: [{ key, name, score }], quiz_average, evaluation_ids, personas }
+  details    Json     @default("{}")
   issued_at  DateTime @default(now()) @db.Timestamptz(6)
+  revoked_by String?  @db.Uuid
+  revoked_at DateTime? @db.Timestamptz(6)
 
   user    users    @relation(fields: [user_id], references: [id])
   program programs @relation(fields: [program_id], references: [id])
+
+  @@index([user_id, program_id])
 }
 
 // ── Daily sync approval queue ──────────────────────────────────────
@@ -522,9 +534,10 @@ model content_updates {
   url         String?
   change_type String    @db.VarChar(20) // new_page | new_feature | changed_fact | wording | removed
   summary     String?
-  /// Drafted chapter, flagged lesson/question ids, diff
+  /// { diff, classification, affected: { lessons, questions }, chapter, outgoing_chunk_ids, publish_on_approval, error }
   proposal    Json      @default("{}")
-  status      String    @default("pending") @db.VarChar(20) // pending | approved | rejected
+  /// superseded = a newer change to the same page replaced this pending item
+  status      String    @default("pending") @db.VarChar(20) // pending | approved | rejected | superseded
   reviewed_by String?   @db.Uuid
   reviewed_at DateTime? @db.Timestamptz(6)
   created_at  DateTime  @default(now()) @db.Timestamptz(6)

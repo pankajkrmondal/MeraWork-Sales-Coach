@@ -89,10 +89,29 @@ export async function hybridSearch({ productId, query, queryVector, limit = 6, s
   );
 }
 
-/** Marks a source's current chunks superseded (kept, never deleted, for traceability). */
-export async function supersedeSourceChunks(sourceId) {
-  return prisma.$executeRawUnsafe(
-    `UPDATE kb_chunks SET status = 'superseded' WHERE source_id = $1::uuid AND status <> 'superseded'`,
+/**
+ * Marks a source's current chunks superseded (kept, never deleted, for
+ * traceability). With keepHashes, chunks whose text is still on the page keep
+ * their status (a published chunk stays published). Returns the superseded ids.
+ */
+export async function supersedeSourceChunks(sourceId, keepHashes = []) {
+  const rows = await prisma.$queryRawUnsafe(
+    `UPDATE kb_chunks SET status = 'superseded'
+     WHERE source_id = $1::uuid AND status <> 'superseded' AND NOT (content_hash = ANY($2::text[]))
+     RETURNING id`,
     sourceId,
+    keepHashes,
   );
+  return rows.map((r) => r.id);
+}
+
+/** Ids of a source's current chunks whose text is no longer on the page (what a re-index would supersede). */
+export async function outgoingChunkIds(sourceId, keepHashes = []) {
+  const rows = await prisma.$queryRawUnsafe(
+    `SELECT id FROM kb_chunks
+     WHERE source_id = $1::uuid AND status <> 'superseded' AND NOT (content_hash = ANY($2::text[]))`,
+    sourceId,
+    keepHashes,
+  );
+  return rows.map((r) => r.id);
 }

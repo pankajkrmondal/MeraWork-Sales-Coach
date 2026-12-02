@@ -186,8 +186,9 @@ export default function RoleplayHub() {
         style={{ marginBottom: 16 }}
       >
         <Typography.Paragraph>
-          Every learner meets the same certification buyers. To be certified, pass a scored call with <b>{data.certRequired}</b> of them.
-          {!data.certificationOpen && ' Certification opens when every module is complete.'}
+          Every learner meets the same certification buyers. To be certified, pass a scored call (80% or more) with <b>{data.certRequired}</b> of them.
+          {!data.certificationOpen && ' Certification opens when every module is complete.'}{' '}
+          <Link to={`/learn/programs/${programId}/readiness`}>See your readiness and certificate</Link>
         </Typography.Paragraph>
         {data.certificationPersonas.length ? (
           <Row gutter={[12, 12]}>
@@ -220,6 +221,12 @@ export default function RoleplayHub() {
               render: (_, r) => (r.status === 'active'
                 ? <Tag color="processing">in progress</Tag>
                 : <Tag color={END_REASON[r.end_reason]?.color}>{END_REASON[r.end_reason]?.text || r.status}</Tag>),
+            },
+            {
+              title: 'Score',
+              render: (_, r) => (r.score !== null
+                ? <Typography.Text strong style={{ color: r.score >= 80 ? '#389e0d' : '#d46b08' }}>{r.score}%</Typography.Text>
+                : r.scoring === 'pending' ? <Tag color="processing">scoring</Tag> : r.scoring === 'failed' ? <Tag color="warning">open to retry</Tag> : '–'),
             },
           ]}
         />

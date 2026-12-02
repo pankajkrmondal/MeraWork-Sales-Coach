@@ -5,10 +5,18 @@ import { istPeriodStart } from '../utils/time.js';
 import { getQueue, QUEUES } from '../queues/index.js';
 import AppError from '../utils/AppError.js';
 import catchAsync from '../utils/catchAsync.js';
+import { reviewContentUpdate as reviewUpdate } from '../services/sync/syncChanges.service.js';
 
-/** AI cost page data: spend today and this month, by route (doc 09 step 6.4). */
+/** AI cost page data: spend today and this month, by route, plus daily spend for the last 14 days (doc 09 step 6.4). */
 export const aiUsage = catchAsync(async (req, res) => {
   const result = {};
+  const daily = await prisma.$queryRaw`
+    SELECT to_char(date_trunc('day', created_at AT TIME ZONE 'Asia/Kolkata'), 'YYYY-MM-DD') AS day,
+           SUM(cost_usd)::float AS cost_usd, COUNT(*)::int AS calls
+    FROM ai_usage_log
+    WHERE environment = ${config.env} AND created_at >= now() - interval '14 days'
+    GROUP BY 1 ORDER BY 1`;
+  result.daily = daily;
   for (const period of ['day', 'month']) {
     const since = istPeriodStart(period);
     const rows = await prisma.ai_usage_log.groupBy({
@@ -102,12 +110,34 @@ export const updateProductStatus = catchAsync(async (req, res) => {
   res.json({ success: true, product: { id: updated.id, name: updated.name, status: updated.status } });
 });
 
-/** Daily-sync approval queue. */
+/** Daily-sync approval queue, with the latest sync runs. */
 export const contentUpdates = catchAsync(async (req, res) => {
-  const updates = await prisma.content_updates.findMany({
-    where: { status: req.query.status || 'pending' },
-    orderBy: { created_at: 'desc' },
-    take: 200,
+  const scope = { product: { organization_id: req.user.organization_id } };
+  const [updates, runs, counts] = await Promise.all([
+    prisma.content_updates.findMany({
+      where: { ...scope, status: req.query.status || 'pending' },
+      include: { product: { select: { name: true } } },
+      orderBy: { created_at: 'desc' },
+      take: 200,
+    }),
+    prisma.sync_runs.findMany({ orderBy: { started_at: 'desc' }, take: 10 }),
+    prisma.content_updates.groupBy({ by: ['status'], where: scope, _count: { _all: true } }),
+  ]);
+  res.json({
+    success: true,
+    updates,
+    runs,
+    counts: Object.fromEntries(counts.map((c) => [c.status, c._count._all])),
   });
-  res.json({ success: true, updates });
+});
+
+/** Approve or reject one daily-sync item (doc 09 step 6.5). */
+export const reviewContentUpdate = catchAsync(async (req, res) => {
+  const result = await reviewUpdate({
+    id: req.params.id,
+    decision: req.body.decision,
+    userId: req.user.id,
+    organizationId: req.user.organization_id,
+  });
+  res.json({ success: true, ...result });
 });

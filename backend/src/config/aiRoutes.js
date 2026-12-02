@@ -34,7 +34,8 @@ export const AI_ROUTES = Object.freeze({
   // Admin-built personas (certification and listed practice buyers)
   // A card is ~2,500 tokens; headroom for reasoning (only tokens used are billed)
   persona_card: { tier: 'tier3', maxTokens: 8000, cache: 'input', timeoutMs: 180_000 },
-  sync_new_chapter: { tier: 'tier3', maxTokens: 8000, cache: 'input' },
+  // Daily sync: a draft lesson for a new feature page (queued for SuperAdmin review)
+  sync_new_chapter: { tier: 'tier3', maxTokens: 8000, cache: 'input', timeoutMs: 240_000 },
 
   // Tier 1: high volume
   // One call per lesson, checking all its questions at once
@@ -42,17 +43,21 @@ export const AI_ROUTES = Object.freeze({
   assistant_answer: { tier: 'tier1', maxTokens: 800, cache: 'first_turn' },
   // 1000 covers low-effort reasoning plus a 1–3 sentence reply and the state line
   roleplay_practice: { tier: 'tier1', maxTokens: 1000, cache: 'none', promptCache: true, reasoningEffort: 'low' },
-  score_practice: { tier: 'tier1', maxTokens: 2000, cache: 'none' },
+  // A scorecard is ~1,500 tokens of JSON; headroom for low-effort reasoning.
+  // promptCache: rubric, buyer and facts are the cached prefix; the transcript follows
+  score_practice: { tier: 'tier1', maxTokens: 6000, cache: 'none', promptCache: true, reasoningEffort: 'low', timeoutMs: 150_000 },
   // A learner's own practice buyer, built on demand and reused for the same combination
   // 4000 was cut off on 2 Dec: default reasoning plus the card did not fit
   practice_persona: { tier: 'tier1', maxTokens: 8000, cache: 'input', timeoutMs: 150_000, reasoningEffort: 'low' },
   // Evals only (scripts/roleplay-sim.mjs): an AI salesperson at a set skill level
   roleplay_learner_sim: { tier: 'tier1', maxTokens: 1200, cache: 'none', reasoningEffort: 'low' },
-  sync_classify: { tier: 'tier1', maxTokens: 400, cache: 'input' },
+  // One call per changed page; 400 left no room for default reasoning (see reasoningEffort)
+  sync_classify: { tier: 'tier1', maxTokens: 1500, cache: 'input', reasoningEffort: 'low' },
 
   // Tier 2: certification
   roleplay_certification: { tier: 'tier2', maxTokens: 1000, cache: 'none', promptCache: true, reasoningEffort: 'low' },
-  score_certification: { tier: 'tier2', maxTokens: 2500, cache: 'none' },
+  // Run 3 times per certification call (median); runs 2 and 3 read the prompt cache
+  score_certification: { tier: 'tier2', maxTokens: 6000, cache: 'none', promptCache: true, reasoningEffort: 'low', timeoutMs: 180_000 },
 
   // Day-1 connectivity check (scripts/check-ai.mjs)
   health_ping_tier1: { tier: 'tier1', maxTokens: 50, cache: 'none' },

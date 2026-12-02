@@ -13,7 +13,7 @@ export default function AppLayout() {
   const { pathname } = useLocation();
 
   const items = [{ key: '/learn', icon: <BookOutlined />, label: 'Learn' }];
-  if ([ROLES.SALES_MANAGER, ROLES.SUPER_ADMIN].includes(user.role)) {
+  if ([ROLES.SALES_MANAGER, ROLES.PRODUCT_ADMIN, ROLES.SUPER_ADMIN].includes(user.role)) {
     items.push({ key: '/manager', icon: <TeamOutlined />, label: 'Team' });
   }
   if ([ROLES.SUPER_ADMIN, ROLES.PRODUCT_ADMIN].includes(user.role)) {

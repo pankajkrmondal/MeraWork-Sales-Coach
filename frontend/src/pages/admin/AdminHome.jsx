@@ -5,6 +5,7 @@ import api, { errorMessage } from '../../services/api.js';
 import ContentReview from './ContentReview.jsx';
 import CourseReview from './CourseReview.jsx';
 import PersonaReview from './PersonaReview.jsx';
+import WebsiteUpdates, { CertificatesPanel } from './WebsiteUpdates.jsx';
 
 function usd(n) {
   return `$${Number(n || 0).toFixed(n < 1 ? 4 : 2)}`;
@@ -43,6 +44,22 @@ function CostPanel() {
           </Col>
         ))}
       </Row>
+      {data?.daily?.length > 0 && (
+        <Card title="Daily spend, last 14 days (IST)" style={{ marginBottom: 16 }}>
+          <Space align="end" size={6} style={{ height: 120 }}>
+            {data.daily.map((d) => {
+              const max = Math.max(...data.daily.map((x) => x.cost_usd), 0.0001);
+              return (
+                <Space key={d.day} direction="vertical" size={2} align="center">
+                  <Typography.Text style={{ fontSize: 11 }}>{usd(d.cost_usd)}</Typography.Text>
+                  <div title={`${d.day}: ${d.calls} calls`} style={{ width: 28, height: Math.max(2, (d.cost_usd / max) * 70), background: '#4096ff', borderRadius: 3 }} />
+                  <Typography.Text type="secondary" style={{ fontSize: 11 }}>{dayjs(d.day).format('DD MMM')}</Typography.Text>
+                </Space>
+              );
+            })}
+          </Space>
+        </Card>
+      )}
       <Card title={`Today by route — key: ${data?.keyAlias ?? '…'}, environment: ${data?.environment ?? '…'}`}>
         <Table
           size="small"
@@ -152,7 +169,7 @@ function SignupSettings() {
 /**
  * SuperAdmin home: AI cost, sign-ups, content review (segment profiles and the
  * objection library), course and question pool, personas and roleplay
- * transcripts (Sprint 6). Next: sync queue (Sprint 7).
+ * transcripts, daily website sync queue, certificates.
  */
 export default function AdminHome() {
   return (
@@ -165,6 +182,8 @@ export default function AdminHome() {
           { key: 'content', label: 'Content review', children: <ContentReview /> },
           { key: 'course', label: 'Course', children: <CourseReview /> },
           { key: 'personas', label: 'Personas', children: <PersonaReview /> },
+          { key: 'updates', label: 'Website updates', children: <WebsiteUpdates /> },
+          { key: 'certificates', label: 'Certificates', children: <CertificatesPanel /> },
         ]}
       />
     </>

@@ -10,6 +10,7 @@ import LessonPage from './pages/learner/LessonPage.jsx';
 import QuizPage from './pages/learner/QuizPage.jsx';
 import RoleplayHub from './pages/learner/RoleplayHub.jsx';
 import RoleplaySession from './pages/learner/RoleplaySession.jsx';
+import ReadinessPage from './pages/learner/ReadinessPage.jsx';
 import SignupPage from './pages/SignupPage.jsx';
 import AdminHome from './pages/admin/AdminHome.jsx';
 import TeamReadiness from './pages/manager/TeamReadiness.jsx';
@@ -50,10 +51,11 @@ export default function App() {
         <Route path="/learn/modules/:moduleId/quiz" element={<QuizPage />} />
         <Route path="/learn/programs/:programId/roleplay" element={<RoleplayHub />} />
         <Route path="/learn/roleplay/:sessionId" element={<RoleplaySession />} />
+        <Route path="/learn/programs/:programId/readiness" element={<ReadinessPage />} />
         <Route
           path="/manager"
           element={
-            <RequireAuth roles={[ROLES.SALES_MANAGER, ROLES.SUPER_ADMIN]}>
+            <RequireAuth roles={[ROLES.SALES_MANAGER, ROLES.PRODUCT_ADMIN, ROLES.SUPER_ADMIN]}>
               <TeamReadiness />
             </RequireAuth>
           }

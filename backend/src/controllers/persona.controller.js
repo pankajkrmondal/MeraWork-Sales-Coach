@@ -117,6 +117,7 @@ export const listSessions = catchAsync(async (req, res) => {
       persona: { select: { id: true, name: true, role: true, is_certification: true } },
       user: { select: { name: true, email: true } },
       _count: { select: { turns: true } },
+      evaluation: { select: { status: true, overall: true } },
     },
     orderBy: { started_at: 'desc' },
     take: 100,
@@ -126,6 +127,8 @@ export const listSessions = catchAsync(async (req, res) => {
     sessions: sessions.map((s) => ({
       id: s.id, mode: s.mode, status: s.status, stage: s.stage, end_reason: s.end_reason, is_preview: s.is_preview,
       started_at: s.started_at, ended_at: s.ended_at, turns: s._count.turns, persona: s.persona, user: s.user,
+      scoring: s.evaluation?.status || null,
+      score: s.evaluation?.status === 'done' && s.evaluation.overall !== null ? Number(s.evaluation.overall) : null,
     })),
   });
 });

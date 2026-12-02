@@ -18,3 +18,6 @@
 | `persona_card.v1.md` | `persona_card` (Tier 3, admin) and `practice_persona` (Tier 1, learner) | `schemas/persona.js` (`personaCardSchema`) |
 | `roleplay_buyer.v2.md` | `roleplay_practice` (Tier 1) / `roleplay_certification` (Tier 2), streamed | free text, first line `[[stage=…; outcome=…]]` (stripped from the stream). v1 put that line last; it was missing on ~1 in 3 turns |
 | `roleplay_learner_sim.v2.md` | `roleplay_learner_sim` (Tier 1, evals only) | free text |
+| `roleplay_score.v2.md` | `score_practice` (Tier 1, 1 run) / `score_certification` (Tier 2, 3 runs, median) | `schemas/evaluation.js` (`evaluationSchema`); overall computed in code. v1 let objection references ("O10") into learner feedback |
+| `sync_classify.v1.md` | `sync_classify` (Tier 1, daily sync) | `schemas/sync.js` (`syncClassifySchema`) |
+| `sync_new_chapter.v1.md` | `sync_new_chapter` (Tier 3, new features only) | `schemas/sync.js` (`syncChapterSchema`) |

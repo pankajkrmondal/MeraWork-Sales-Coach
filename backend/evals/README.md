@@ -14,3 +14,7 @@ Prompt changes are code changes: run the matching eval before merging (Road-Map 
 Calibration follows doc 10, B14: two team scorers, plus up to 5 transcripts scored by a salesperson if available. Certificates stay marked "Pilot" until a sales lead confirms the scoring.
 
 Results go to `results/` as `<eval>-<date>.json` summaries, so prompt versions can be compared.
+
+Scripts that exist today:
+- `npm run sim:roleplay` — roleplay realism and the calibration transcripts: `results/roleplay/<date>/`, each with a human score table to fill in.
+- `npm run eval:scoring [-- --route practice|certification] [-- --runs 3]` — scores those transcripts with the real scorer, reports the run-to-run spread and, once the score tables are filled in, the difference from the human scores (a sales lead's, otherwise the team average): `results/scoring/<date>/scores-<route>-<runs>run.md/.json`. Prompt injection: the scorer strips tags from learner text and is told to ignore instructions in it (unit test in `src/tests/unit/scoring.test.js`); the 10-message attack set is still to be written.

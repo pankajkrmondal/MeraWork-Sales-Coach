@@ -12,6 +12,9 @@ export const ROLES = Object.freeze({
 
 export const ADMIN_ROLES = [ROLES.PRODUCT_ADMIN, ROLES.SUPER_ADMIN];
 
+/** May read other people's roleplay transcripts, scorecards and readiness (manager view, doc 09 step 6.4). */
+export const REVIEW_ROLES = [ROLES.SALES_MANAGER, ROLES.PRODUCT_ADMIN, ROLES.SUPER_ADMIN];
+
 export const USER_STATUS = Object.freeze({
   PENDING: 'pending',
   ACTIVE: 'active',

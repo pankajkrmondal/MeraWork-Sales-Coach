@@ -4,7 +4,7 @@ import prisma from '../config/database.js';
 import config from '../config/index.js';
 import { authenticate, requireActive, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
-import { assistantLimiter, loginLimiter, roleplayLimiter, signupLimiter, verifyLimiter } from '../middleware/rateLimits.js';
+import { assistantLimiter, certificateLookupLimiter, loginLimiter, roleplayLimiter, signupLimiter, verifyLimiter } from '../middleware/rateLimits.js';
 import * as learner from '../controllers/learner.controller.js';
 import { ROLES } from '../config/roles.js';
 import * as auth from '../controllers/auth.controller.js';
@@ -13,6 +13,7 @@ import * as content from '../controllers/content.controller.js';
 import * as course from '../controllers/course.controller.js';
 import * as personas from '../controllers/persona.controller.js';
 import * as roleplay from '../controllers/roleplay.controller.js';
+import * as scoring from '../controllers/scoring.controller.js';
 import { OBJECTION_CATEGORIES } from '../ai/schemas/objectionLibrary.js';
 import { verifyCertificate } from '../controllers/verify.controller.js';
 
@@ -48,7 +49,7 @@ router.post('/auth/resend-code', signupLimiter, validate(resendSchema), auth.res
 router.post('/auth/verify-email', verifyLimiter, validate(verifySchema), auth.verifyEmail);
 
 // ── Public certificate verification (QR code) ─────────────────────────
-router.get('/verify/:code', verifyCertificate);
+router.get('/verify/:code', certificateLookupLimiter, verifyCertificate);
 
 // ── SuperAdmin ────────────────────────────────────────────────────────
 const superAdmin = [authenticate, requireRole(ROLES.SUPER_ADMIN)];
@@ -56,7 +57,8 @@ router.get('/admin/ai/usage', ...superAdmin, admin.aiUsage);
 router.post('/admin/products/:productId/sync', ...superAdmin, admin.runSyncNow);
 router.get('/admin/users/pending', ...superAdmin, admin.pendingUsers);
 router.post('/admin/users/:userId/approve', ...superAdmin, admin.approveUser);
-router.get('/admin/content-updates', ...superAdmin, admin.contentUpdates);
+router.get('/admin/content-updates', ...superAdmin, validate(z.object({ status: z.enum(['pending', 'approved', 'rejected', 'superseded']).optional() }), 'query'), admin.contentUpdates);
+router.post('/admin/content-updates/:id/review', ...superAdmin, validate(z.object({ decision: z.enum(['approved', 'rejected']) })), admin.reviewContentUpdate);
 router.get('/admin/settings/signup', ...superAdmin, admin.signupSettings);
 router.put('/admin/settings/signup', ...superAdmin, validate(z.object({ enabled: z.boolean() })), admin.updateSignupSetting);
 router.patch('/admin/products/:productId/status', ...superAdmin, validate(z.object({ status: z.enum(['draft', 'published']) })), admin.updateProductStatus);
@@ -164,7 +166,12 @@ const personaEdit = z
   .partial()
   .refine((v) => Object.keys(v).length > 0, 'Nothing to update');
 const roleplaySettings = z
-  .object({ cert_required_personas: z.number().int().min(1).max(5), practice_requires_course: z.boolean() })
+  .object({
+    cert_required_personas: z.number().int().min(1).max(5),
+    practice_requires_course: z.boolean(),
+    // A sales lead confirmed the scoring: new certificates are no longer marked "Pilot" (doc 10 B14)
+    scoring_confirmed: z.boolean(),
+  })
   .partial()
   .refine((v) => Object.keys(v).length > 0, 'Nothing to update');
 router.get('/admin/products/:productId/personas', ...superAdmin, personas.listPersonas);
@@ -173,6 +180,16 @@ router.patch('/admin/products/:productId/roleplay-settings', ...superAdmin, vali
 router.get('/admin/products/:productId/roleplay-sessions', ...superAdmin, personas.listSessions);
 router.patch('/admin/personas/:id', ...superAdmin, validate(personaEdit), personas.updatePersona);
 router.post('/admin/personas/:id/status', ...superAdmin, validate(z.object({ status: z.enum(['approved', 'retired']) })), personas.setPersonaStatus);
+
+// Certificates (doc 09 step 6.3): list and revoke
+router.get('/admin/products/:productId/certificates', ...superAdmin, scoring.listCertificates);
+router.post('/admin/certificates/:certificateId/revoke', ...superAdmin, scoring.revokeCertificate);
+
+// ── Manager view (doc 09 step 6.4) ────────────────────────────────────
+const reviewers = [authenticate, requireActive, requireRole(ROLES.SALES_MANAGER, ROLES.PRODUCT_ADMIN, ROLES.SUPER_ADMIN)];
+router.get('/manager/programs', ...reviewers, scoring.programs);
+router.get('/manager/programs/:programId/team', ...reviewers, scoring.team);
+router.get('/manager/programs/:programId/learners/:userId', ...reviewers, scoring.learner);
 
 // ── Learner portal (doc 09 phase 3) ───────────────────────────────────
 // authenticate + requireActive: pending sign-ups cannot open lessons or use the AI
@@ -220,5 +237,11 @@ router.post('/learn/roleplay/sessions', ...learnerAuth, validate(startRoleplaySc
 router.get('/learn/roleplay/sessions/:sessionId', ...learnerAuth, roleplay.getSession);
 router.post('/learn/roleplay/sessions/:sessionId/turns', ...learnerAuth, roleplayLimiter, validate(turnSchema), roleplay.sendTurn);
 router.post('/learn/roleplay/sessions/:sessionId/finish', ...learnerAuth, roleplay.finishSession);
+
+// Scorecards, readiness and certificates (doc 09 phase 6)
+router.get('/learn/roleplay/sessions/:sessionId/evaluation', ...learnerAuth, roleplay.getEvaluation);
+router.post('/learn/roleplay/sessions/:sessionId/evaluation', ...learnerAuth, roleplayLimiter, roleplay.rescore);
+router.get('/learn/programs/:programId/readiness', ...learnerAuth, scoring.myReadiness);
+router.get('/learn/certificates/:certificateId/pdf', ...learnerAuth, scoring.certificateFile);
 
 export default router;

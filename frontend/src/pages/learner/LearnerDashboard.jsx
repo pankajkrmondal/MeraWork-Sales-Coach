@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Alert, Button, Card, Collapse, Empty, List, Progress, Space, Spin, Steps, Tag, Typography } from 'antd';
-import { CheckCircleTwoTone, LockOutlined, MessageOutlined, PhoneOutlined, ReadOutlined } from '@ant-design/icons';
+import { CheckCircleTwoTone, LockOutlined, MessageOutlined, PhoneOutlined, ReadOutlined, TrophyOutlined } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
@@ -81,6 +81,7 @@ function ProgramCard({ programId }) {
         <Space>
           <Button icon={<MessageOutlined />} onClick={() => setAssistantOpen(true)}>Ask the assistant</Button>
           <Button icon={<PhoneOutlined />} onClick={() => navigate(`/learn/programs/${programId}/roleplay`)}>Roleplay</Button>
+          <Button icon={<TrophyOutlined />} onClick={() => navigate(`/learn/programs/${programId}/readiness`)}>Readiness</Button>
           {next && <Button type="primary" onClick={() => navigate(`/learn/lessons/${next.id}`)}>{totals.lessonsComplete ? 'Continue' : 'Start'}: {next.title}</Button>}
         </Space>
       }
