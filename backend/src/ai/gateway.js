@@ -98,6 +98,7 @@ export async function callAI({
       try {
         result = await chatCompletion({
           model, system, messages, maxTokens: def.maxTokens, jsonSchema, schemaName,
+          cacheSystem: !!def.promptCache, reasoningEffort: def.reasoningEffort || null,
           // Long one-time authoring outputs need more than the default 120 s
           signal: def.timeoutMs ? AbortSignal.timeout(def.timeoutMs) : undefined,
         });
@@ -221,6 +222,7 @@ export async function streamAI({
     try {
       result = await chatCompletionStream({
         model, system, messages, maxTokens: def.maxTokens, onDelta,
+        cacheSystem: !!def.promptCache, reasoningEffort: def.reasoningEffort || null,
         signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(def.timeoutMs || 120_000)]) : undefined,
       });
     } catch (err) {

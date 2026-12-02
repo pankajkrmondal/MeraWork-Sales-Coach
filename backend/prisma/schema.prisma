@@ -412,7 +412,9 @@ model quiz_attempts {
 
 // ── Roleplay and scoring ───────────────────────────────────────────
 
-/// Persona = role + industry + size + team + need (doc 11 section 4.2)
+/// Persona = role + industry + size + team + need (doc 11 section 4.2).
+/// Status: draft (built by an admin, waiting for approval) → approved | retired;
+/// auto = a learner's on-demand practice buyer (practice only, never certification).
 model personas {
   id               String   @id @default(uuid()) @db.Uuid
   organization_id  String   @db.Uuid
@@ -428,7 +430,12 @@ model personas {
   is_certification Boolean  @default(false)
   /// Hash of the segment combination, for cached on-demand practice personas
   combination_hash String?  @db.Char(64)
-  status           String   @default("draft") @db.VarChar(20)
+  status           String   @default("draft") @db.VarChar(20) // draft | approved | retired | auto
+  prompt_version   String?  @db.VarChar(50)
+  model            String?  @db.VarChar(100)
+  created_by       String?  @db.Uuid
+  approved_by      String?  @db.Uuid
+  approved_at      DateTime? @db.Timestamptz(6)
   created_at       DateTime @default(now()) @db.Timestamptz(6)
 
   program           programs            @relation(fields: [program_id], references: [id], onDelete: Cascade)
@@ -444,6 +451,10 @@ model roleplay_sessions {
   mode       String    @db.VarChar(20) // practice | certification
   status     String    @default("active") @db.VarChar(20) // active | finished | abandoned
   stage      String    @default("discovery") @db.VarChar(20) // discovery | pitch | objections | close
+  /// learner_ended | next_step (buyer agreed) | buyer_ended | turn_cap | expired
+  end_reason String?   @db.VarChar(20)
+  /// An admin trying a persona (draft personas allowed); never counts towards a certificate
+  is_preview Boolean   @default(false)
   started_at DateTime  @default(now()) @db.Timestamptz(6)
   ended_at   DateTime? @db.Timestamptz(6)
 
@@ -459,6 +470,8 @@ model roleplay_turns {
   turn_index Int
   speaker    String   @db.VarChar(20) // learner | counterpart
   content    String
+  /// Counterpart turns: { stage, outcome, model } as reported by the buyer
+  meta       Json     @default("{}")
   created_at DateTime @default(now()) @db.Timestamptz(6)
 
   session roleplay_sessions @relation(fields: [session_id], references: [id], onDelete: Cascade)

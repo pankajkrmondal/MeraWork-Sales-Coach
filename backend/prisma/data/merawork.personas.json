@@ -1,0 +1,32 @@
+[
+  {
+    "key": "cert-ceo-smb",
+    "label": "Certification: CEO of a ~100-employee company (doc 10 B11)",
+    "role": "CEO", "industry": "IT and Software", "size": "SMBs", "team": "Hybrid Teams", "need": "Employee Productivity",
+    "employees": 100, "is_certification": true
+  },
+  {
+    "key": "cert-chro-enterprise",
+    "label": "Certification: HR head of a ~1,000-employee enterprise (doc 10 B11)",
+    "role": "CHRO", "industry": "BPO and Support", "size": "Enterprise", "team": "Office Teams", "need": "Employee Monitoring",
+    "employees": 1000, "is_certification": true
+  },
+  {
+    "key": "cert-coo-midsize",
+    "label": "Certification: COO of a mid-size firm (doc 10 B11)",
+    "role": "COO", "industry": "Insurance", "size": null, "team": "Remote Teams", "need": "Time Tracking",
+    "employees": 300, "is_certification": true
+  },
+  {
+    "key": "practice-cto-enterprise",
+    "label": "Practice: IT head of an enterprise (the CIO/CTO option of B11)",
+    "role": "CIO/CTO", "industry": "IT and Software", "size": "Enterprise", "team": "Remote Teams", "need": "Employee Monitoring",
+    "employees": 1200, "is_certification": false
+  },
+  {
+    "key": "practice-cfo-smb",
+    "label": "Practice: CFO of a small agency",
+    "role": "CFO", "industry": "Agencies", "size": "SMBs", "team": "Hybrid Teams", "need": "Time Tracking",
+    "employees": 60, "is_certification": false
+  }
+]

@@ -9,6 +9,7 @@ import config from '../config/index.js';
 import * as progress from '../services/learner/progress.service.js';
 import { answersToday, askAssistant, rateAnswer } from '../services/assistant/assistant.service.js';
 import * as quiz from '../services/quiz/quiz.service.js';
+import { rateTurn } from '../services/roleplay/roleplay.service.js';
 
 export const listPrograms = catchAsync(async (req, res) => {
   const programs = await progress.learnerPrograms(req.user);
@@ -120,6 +121,9 @@ export const submitQuiz = catchAsync(async (req, res) => {
 });
 
 export const feedback = catchAsync(async (req, res) => {
-  await rateAnswer({ user: req.user, messageId: req.body.target_id, rating: req.body.rating, comment: req.body.comment || null });
+  const { target_type, target_id, rating } = req.body;
+  const comment = req.body.comment || null;
+  if (target_type === 'roleplay_turn') await rateTurn({ user: req.user, turnId: target_id, rating, comment });
+  else await rateAnswer({ user: req.user, messageId: target_id, rating, comment });
   res.json({ success: true });
 });

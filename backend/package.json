@@ -24,6 +24,8 @@
     "build:outline": "node scripts/build-outline.mjs",
     "build:lessons": "node scripts/build-lessons.mjs",
     "build:questions": "node scripts/build-questions.mjs",
+    "build:personas": "node scripts/build-personas.mjs",
+    "sim:roleplay": "node scripts/roleplay-sim.mjs",
     "test:unit": "node --test \"src/tests/unit/*.test.js\"",
     "lint": "eslint src/"
   },

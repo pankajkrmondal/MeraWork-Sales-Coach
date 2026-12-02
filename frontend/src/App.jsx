@@ -8,6 +8,8 @@ import NotFound from './pages/NotFound.jsx';
 import LearnerDashboard from './pages/learner/LearnerDashboard.jsx';
 import LessonPage from './pages/learner/LessonPage.jsx';
 import QuizPage from './pages/learner/QuizPage.jsx';
+import RoleplayHub from './pages/learner/RoleplayHub.jsx';
+import RoleplaySession from './pages/learner/RoleplaySession.jsx';
 import SignupPage from './pages/SignupPage.jsx';
 import AdminHome from './pages/admin/AdminHome.jsx';
 import TeamReadiness from './pages/manager/TeamReadiness.jsx';
@@ -46,6 +48,8 @@ export default function App() {
         <Route path="/learn" element={<LearnerDashboard />} />
         <Route path="/learn/lessons/:lessonId" element={<LessonPage />} />
         <Route path="/learn/modules/:moduleId/quiz" element={<QuizPage />} />
+        <Route path="/learn/programs/:programId/roleplay" element={<RoleplayHub />} />
+        <Route path="/learn/roleplay/:sessionId" element={<RoleplaySession />} />
         <Route
           path="/manager"
           element={

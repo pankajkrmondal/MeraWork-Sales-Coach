@@ -31,6 +31,17 @@ async function request(path, init = {}) {
 }
 
 /**
+ * System message, optionally marked for prompt caching. cache_control is an
+ * Anthropic feature (passed through by OpenRouter); other models get a plain string.
+ */
+export function systemMessage(system, model, cacheSystem = false) {
+  if (cacheSystem && model.startsWith('anthropic/')) {
+    return { role: 'system', content: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }] };
+  }
+  return { role: 'system', content: system };
+}
+
+/**
  * One chat completion. Never sends temperature/top_p: current Claude models reject them.
  * @param {object} p
  * @param {string} p.model OpenRouter model ID
@@ -40,14 +51,16 @@ async function request(path, init = {}) {
  * @param {object} [p.jsonSchema] JSON Schema for structured output
  * @param {string} [p.schemaName]
  */
-export async function chatCompletion({ model, system, messages, maxTokens, jsonSchema, schemaName, signal }) {
+export async function chatCompletion({ model, system, messages, maxTokens, jsonSchema, schemaName, signal, cacheSystem = false, reasoningEffort = null }) {
   const body = {
     model,
-    messages: system ? [{ role: 'system', content: system }, ...messages] : messages,
+    messages: system ? [systemMessage(system, model, cacheSystem), ...messages] : messages,
     max_tokens: maxTokens,
     // Ask OpenRouter to include the real cost and cached tokens in `usage`
     usage: { include: true },
   };
+  // OpenRouter ignores this for models that do not reason
+  if (reasoningEffort) body.reasoning = { effort: reasoningEffort };
   if (jsonSchema) {
     body.response_format = {
       type: 'json_schema',
@@ -78,14 +91,16 @@ export async function chatCompletion({ model, system, messages, maxTokens, jsonS
  * Never sends temperature. `started` tells the caller whether any text was sent,
  * so it can decide whether a same-tier fallback is still possible.
  */
-export async function chatCompletionStream({ model, system, messages, maxTokens, onDelta, signal }) {
+export async function chatCompletionStream({ model, system, messages, maxTokens, onDelta, signal, cacheSystem = false, reasoningEffort = null }) {
   const body = {
     model,
-    messages: system ? [{ role: 'system', content: system }, ...messages] : messages,
+    messages: system ? [systemMessage(system, model, cacheSystem), ...messages] : messages,
     max_tokens: maxTokens,
     stream: true,
     usage: { include: true },
   };
+  // Reasoning arrives as delta.reasoning and is never passed to onDelta
+  if (reasoningEffort) body.reasoning = { effort: reasoningEffort };
   let res;
   try {
     res = await fetch(`${baseUrl}/chat/completions`, {

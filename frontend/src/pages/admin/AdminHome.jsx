@@ -4,6 +4,7 @@ import dayjs from 'dayjs';
 import api, { errorMessage } from '../../services/api.js';
 import ContentReview from './ContentReview.jsx';
 import CourseReview from './CourseReview.jsx';
+import PersonaReview from './PersonaReview.jsx';
 
 function usd(n) {
   return `$${Number(n || 0).toFixed(n < 1 ? 4 : 2)}`;
@@ -149,9 +150,9 @@ function SignupSettings() {
 }
 
 /**
- * SuperAdmin home. Content review covers segment profiles and the objection
- * library (Sprint 2). Next: course outline and lessons review (Sprint 3), sync
- * queue, personas (Sprint 6).
+ * SuperAdmin home: AI cost, sign-ups, content review (segment profiles and the
+ * objection library), course and question pool, personas and roleplay
+ * transcripts (Sprint 6). Next: sync queue (Sprint 7).
  */
 export default function AdminHome() {
   return (
@@ -163,6 +164,7 @@ export default function AdminHome() {
           { key: 'users', label: 'Sign-ups to approve', children: <PendingUsersPanel /> },
           { key: 'content', label: 'Content review', children: <ContentReview /> },
           { key: 'course', label: 'Course', children: <CourseReview /> },
+          { key: 'personas', label: 'Personas', children: <PersonaReview /> },
         ]}
       />
     </>

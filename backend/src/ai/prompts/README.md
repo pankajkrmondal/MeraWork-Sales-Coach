@@ -15,3 +15,6 @@
 | `assistant_answer.v1.md` | `assistant_answer` (Tier 1, streamed) | free text with `[n]` citations |
 | `question_write.v1.md` | `question_pool` (Tier 3) | `schemas/questions.js` (`questionWriteSchema`) |
 | `question_verify.v1.md` | `question_verify` (Tier 1) | `schemas/questions.js` (`questionVerifySchema`) |
+| `persona_card.v1.md` | `persona_card` (Tier 3, admin) and `practice_persona` (Tier 1, learner) | `schemas/persona.js` (`personaCardSchema`) |
+| `roleplay_buyer.v2.md` | `roleplay_practice` (Tier 1) / `roleplay_certification` (Tier 2), streamed | free text, first line `[[stage=…; outcome=…]]` (stripped from the stream). v1 put that line last; it was missing on ~1 in 3 turns |
+| `roleplay_learner_sim.v2.md` | `roleplay_learner_sim` (Tier 1, evals only) | free text |

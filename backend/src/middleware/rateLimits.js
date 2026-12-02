@@ -38,6 +38,15 @@ export const assistantLimiter = rateLimit({
   message: message('You are asking very quickly. Please wait a moment.'),
 });
 
+/** Roleplay messages per IP (the turn cap and daily session limits are applied in the service). */
+export const roleplayLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 15,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: message('You are sending messages very quickly. Please wait a moment.'),
+});
+
 /** Public sign-up per IP (doc 09, step 3.3). */
 export const signupLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,

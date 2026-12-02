@@ -93,8 +93,14 @@ const config = {
   // Per-user daily limits (doc 09, lever 9) and roleplay turn cap
   limits: {
     practiceRoleplaysPerDay: 10,
+    certificationRoleplaysPerDay: 3,
+    // New on-demand practice buyers per learner per day (a cached combination is free)
+    practicePersonasPerDay: 5,
     assistantQuestionsPerDay: 60,
+    // Salesperson messages per roleplay; the buyer's reply to the last one closes the call
     roleplayTurnCap: 12,
+    // An unfinished roleplay older than this can no longer continue
+    roleplaySessionHours: 2,
   },
 
   signup: {

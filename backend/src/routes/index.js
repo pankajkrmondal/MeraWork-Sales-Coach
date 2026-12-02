@@ -4,13 +4,15 @@ import prisma from '../config/database.js';
 import config from '../config/index.js';
 import { authenticate, requireActive, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
-import { assistantLimiter, loginLimiter, signupLimiter, verifyLimiter } from '../middleware/rateLimits.js';
+import { assistantLimiter, loginLimiter, roleplayLimiter, signupLimiter, verifyLimiter } from '../middleware/rateLimits.js';
 import * as learner from '../controllers/learner.controller.js';
 import { ROLES } from '../config/roles.js';
 import * as auth from '../controllers/auth.controller.js';
 import * as admin from '../controllers/admin.controller.js';
 import * as content from '../controllers/content.controller.js';
 import * as course from '../controllers/course.controller.js';
+import * as personas from '../controllers/persona.controller.js';
+import * as roleplay from '../controllers/roleplay.controller.js';
 import { OBJECTION_CATEGORIES } from '../ai/schemas/objectionLibrary.js';
 import { verifyCertificate } from '../controllers/verify.controller.js';
 
@@ -145,6 +147,33 @@ router.post('/admin/modules/:id/questions/approve', ...superAdmin, course.approv
 router.patch('/admin/questions/:id', ...superAdmin, validate(questionEdit), course.updateQuestion);
 router.post('/admin/questions/:id/status', ...superAdmin, validate(z.object({ status: z.enum(['verified', 'retired']) })), course.setQuestionStatus);
 
+// Personas and roleplay review (doc 09 step 5.1)
+const adminSegment = z.string().trim().min(1).max(100);
+const personaBuild = z.object({
+  role: adminSegment,
+  industry: adminSegment.nullish(),
+  size: adminSegment.nullish(),
+  team: adminSegment.nullish(),
+  need: adminSegment.nullish(),
+  employees: z.number().int().min(2).max(200000).nullish(),
+  is_certification: z.boolean().default(false),
+  note: z.string().trim().max(1000).nullish(),
+});
+const personaEdit = z
+  .object({ card: z.record(z.string(), z.unknown()), is_certification: z.boolean() })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, 'Nothing to update');
+const roleplaySettings = z
+  .object({ cert_required_personas: z.number().int().min(1).max(5), practice_requires_course: z.boolean() })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, 'Nothing to update');
+router.get('/admin/products/:productId/personas', ...superAdmin, personas.listPersonas);
+router.post('/admin/products/:productId/personas', ...superAdmin, validate(personaBuild), personas.buildPersonaNow);
+router.patch('/admin/products/:productId/roleplay-settings', ...superAdmin, validate(roleplaySettings), personas.updateRoleplaySettings);
+router.get('/admin/products/:productId/roleplay-sessions', ...superAdmin, personas.listSessions);
+router.patch('/admin/personas/:id', ...superAdmin, validate(personaEdit), personas.updatePersona);
+router.post('/admin/personas/:id/status', ...superAdmin, validate(z.object({ status: z.enum(['approved', 'retired']) })), personas.setPersonaStatus);
+
 // ── Learner portal (doc 09 phase 3) ───────────────────────────────────
 // authenticate + requireActive: pending sign-ups cannot open lessons or use the AI
 const learnerAuth = [authenticate, requireActive];
@@ -155,7 +184,7 @@ const askSchema = z.object({
   question: z.string().trim().min(2, 'Type a question').max(1000, 'Keep the question under 1,000 characters'),
 });
 const feedbackSchema = z.object({
-  target_type: z.literal('answer'),
+  target_type: z.enum(['answer', 'roleplay_turn']),
   target_id: z.string().uuid(),
   rating: z.union([z.literal(1), z.literal(-1)]),
   comment: z.string().trim().max(1000).optional(),
@@ -173,5 +202,23 @@ const submitSchema = z.object({ answers: z.record(z.string().uuid(), z.number().
 router.get('/learn/modules/:moduleId/quiz', ...learnerAuth, learner.quizOverview);
 router.post('/learn/modules/:moduleId/quiz/attempts', ...learnerAuth, learner.startQuiz);
 router.post('/learn/quiz/attempts/:attemptId/submit', ...learnerAuth, validate(submitSchema), learner.submitQuiz);
+
+// AI buyer roleplay (doc 09 phase 5): practice on Tier 1, certification on Tier 2
+const segmentName = z.string().trim().min(1).max(100);
+const personaSpec = z.object({
+  role: segmentName,
+  industry: segmentName.nullish(),
+  size: segmentName.nullish(),
+  team: segmentName.nullish(),
+  need: segmentName.nullish(),
+});
+const startRoleplaySchema = z.object({ personaId: z.string().uuid(), mode: z.enum(['practice', 'certification']) });
+const turnSchema = z.object({ text: z.string().trim().min(1, 'Type your message').max(2000, 'Keep each message under 2,000 characters') });
+router.get('/learn/programs/:programId/roleplay', ...learnerAuth, roleplay.hub);
+router.post('/learn/programs/:programId/roleplay/personas', ...learnerAuth, assistantLimiter, validate(personaSpec), roleplay.createPersona);
+router.post('/learn/roleplay/sessions', ...learnerAuth, validate(startRoleplaySchema), roleplay.startSession);
+router.get('/learn/roleplay/sessions/:sessionId', ...learnerAuth, roleplay.getSession);
+router.post('/learn/roleplay/sessions/:sessionId/turns', ...learnerAuth, roleplayLimiter, validate(turnSchema), roleplay.sendTurn);
+router.post('/learn/roleplay/sessions/:sessionId/finish', ...learnerAuth, roleplay.finishSession);
 
 export default router;

@@ -1,0 +1,214 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  Alert, App, Breadcrumb, Button, Card, Col, Input, Popconfirm, Result, Row, Space, Spin, Steps, Tag, Tooltip, Typography,
+} from 'antd';
+import { DislikeOutlined, LikeOutlined, PhoneOutlined, SendOutlined } from '@ant-design/icons';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import api, { errorMessage, postStream } from '../../services/api.js';
+import { useAuth } from '../../context/AuthContext.jsx';
+import { BuyerCard, END_REASON } from './RoleplayHub.jsx';
+
+const STAGES = ['discovery', 'pitch', 'objections', 'close'];
+const STAGE_HELP = {
+  discovery: 'Learn about the buyer',
+  pitch: 'Link the product to their problems',
+  objections: 'Handle their concerns',
+  close: 'Agree a next step',
+};
+
+/** A roleplay call (doc 09 step 5.2): the buyer's replies stream in; the state line never reaches the page. */
+export default function RoleplaySession() {
+  const { sessionId } = useParams();
+  const navigate = useNavigate();
+  const { user } = useAuth();
+  const { message } = App.useApp();
+  const queryClient = useQueryClient();
+  const [turns, setTurns] = useState([]);
+  const [state, setState] = useState(null); // { status, stage, end_reason, learnerTurns, turnCap }
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const [ratings, setRatings] = useState({});
+  const abortRef = useRef(null);
+  const endRef = useRef(null);
+
+  const { data, isLoading, error: loadError } = useQuery({
+    queryKey: ['roleplay-session', sessionId],
+    queryFn: () => api.get(`/learn/roleplay/sessions/${sessionId}`).then((r) => r.data),
+  });
+  useEffect(() => {
+    if (!data) return;
+    setTurns(data.turns);
+    setState(data.session);
+  }, [data]);
+  useEffect(() => endRef.current?.scrollIntoView({ behavior: 'smooth' }), [turns]);
+  useEffect(() => () => abortRef.current?.abort(), []);
+
+  if (isLoading || !state) return loadError ? <Alert type="error" showIcon message={errorMessage(loadError)} /> : <Spin />;
+  const { persona } = data;
+  const own = data.session.user?.id === user.id;
+  const active = state.status === 'active' && own;
+  const refreshLists = () => {
+    queryClient.invalidateQueries({ queryKey: ['roleplay-hub', data.session.programId] });
+    queryClient.invalidateQueries({ queryKey: ['roleplay-session', sessionId] });
+  };
+
+  async function send() {
+    const said = text.trim();
+    if (!said || busy) return;
+    setText('');
+    setError(null);
+    setBusy(true);
+    setTurns((t) => [...t, { speaker: 'learner', content: said, pending: true }, { speaker: 'counterpart', content: '', pending: true }]);
+    const updateLast = (fn) => setTurns((t) => [...t.slice(0, -1), fn(t[t.length - 1])]);
+    abortRef.current = new AbortController();
+    try {
+      await postStream(
+        `/learn/roleplay/sessions/${sessionId}/turns`,
+        { text: said },
+        (event, payload) => {
+          if (event === 'delta') updateLast((b) => ({ ...b, content: b.content + payload.text }));
+          else if (event === 'done') {
+            setTurns((t) => [...t.slice(0, -2), { ...t[t.length - 2], pending: false }, { ...payload.turn, pending: false }]);
+            setState((s) => ({ ...s, ...payload.session }));
+            if (payload.session.status !== 'active') refreshLists();
+          } else if (event === 'error') throw new Error(payload.message);
+        },
+        { signal: abortRef.current.signal },
+      );
+    } catch (err) {
+      if (err.name !== 'AbortError') {
+        setError(errorMessage(err));
+        setTurns((t) => t.slice(0, -2)); // nothing was saved or counted
+        setText(said);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function endCall() {
+    try {
+      const r = await api.post(`/learn/roleplay/sessions/${sessionId}/finish`);
+      setState(r.data.session);
+      refreshLists();
+    } catch (err) {
+      message.error(errorMessage(err));
+    }
+  }
+
+  async function rate(turn, rating) {
+    try {
+      await api.post('/feedback', { target_type: 'roleplay_turn', target_id: turn.id, rating });
+      setRatings((r) => ({ ...r, [turn.id]: rating }));
+      message.success(rating > 0 ? 'Thanks for the feedback' : 'Thanks. We will review this reply.');
+    } catch (err) {
+      message.error(errorMessage(err));
+    }
+  }
+
+  const stageIndex = Math.max(0, STAGES.indexOf(state.stage));
+  const ended = END_REASON[state.end_reason];
+
+  return (
+    <>
+      <Breadcrumb
+        style={{ marginBottom: 12 }}
+        items={[
+          { title: <Link to="/learn">Learn</Link> },
+          { title: <Link to={`/learn/programs/${data.session.programId}/roleplay`}>Roleplay</Link> },
+          { title: persona.name },
+        ]}
+      />
+      <Row gutter={16}>
+        <Col xs={24} lg={8} style={{ marginBottom: 16 }}>
+          <Space direction="vertical" style={{ width: '100%' }}>
+            <Space wrap>
+              <Tag color={state.mode === 'certification' ? 'purple' : 'blue'}>{state.mode}</Tag>
+              {state.is_preview && <Tag>admin preview</Tag>}
+              {!own && <Tag color="gold">transcript of {data.session.user?.name}</Tag>}
+            </Space>
+            <BuyerCard persona={persona} />
+            {persona.company?.about && <Typography.Paragraph type="secondary">{persona.company.about}</Typography.Paragraph>}
+            <Card size="small" title="Where the call is">
+              <Steps
+                direction="vertical"
+                size="small"
+                current={stageIndex}
+                items={STAGES.map((s) => ({ title: s[0].toUpperCase() + s.slice(1), description: STAGE_HELP[s] }))}
+              />
+              <Typography.Text type="secondary">{state.learnerTurns}/{state.turnCap} of your messages used</Typography.Text>
+            </Card>
+          </Space>
+        </Col>
+        <Col xs={24} lg={16}>
+          <Card
+            title={<Space><PhoneOutlined />Call with {persona.name}</Space>}
+            extra={active && (
+              <Popconfirm title="End this call?" description="You cannot continue it afterwards." okText="End call" onConfirm={endCall} disabled={busy}>
+                <Button danger disabled={busy}>End call</Button>
+              </Popconfirm>
+            )}
+            styles={{ body: { display: 'flex', flexDirection: 'column', height: '62vh', padding: 0 } }}
+          >
+            <div style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
+              {turns.length === 0 && (
+                <Typography.Paragraph type="secondary" style={{ textAlign: 'center', marginTop: 24 }}>
+                  You open the call. Introduce yourself and start finding out what {persona.name.split(' ')[0]} needs.
+                </Typography.Paragraph>
+              )}
+              {turns.map((t, i) => (
+                <div key={t.id || `p${i}`} style={{ display: 'flex', justifyContent: t.speaker === 'learner' ? 'flex-end' : 'flex-start', marginBottom: 12 }}>
+                  <div style={{ maxWidth: '82%', padding: '8px 12px', borderRadius: 10, background: t.speaker === 'learner' ? '#e8f0fe' : '#f6f6f6' }}>
+                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>{t.speaker === 'learner' ? 'You' : persona.name}</Typography.Text>
+                    <div style={{ whiteSpace: 'pre-wrap' }}>
+                      {t.content || <Typography.Text type="secondary">…</Typography.Text>}
+                    </div>
+                    {t.speaker === 'counterpart' && t.id && own && (
+                      <Space size={0}>
+                        <Tooltip title="Realistic reply"><Button size="small" type="text" icon={<LikeOutlined />} disabled={!!ratings[t.id]} onClick={() => rate(t, 1)} /></Tooltip>
+                        <Tooltip title="Unrealistic or wrong"><Button size="small" type="text" danger={ratings[t.id] === -1} icon={<DislikeOutlined />} disabled={!!ratings[t.id]} onClick={() => rate(t, -1)} /></Tooltip>
+                      </Space>
+                    )}
+                  </div>
+                </div>
+              ))}
+              <div ref={endRef} />
+            </div>
+            <div style={{ borderTop: '1px solid #f0f0f0', padding: 12 }}>
+              {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 8 }} closable onClose={() => setError(null)} />}
+              {active ? (
+                <Space.Compact style={{ width: '100%' }}>
+                  <Input.TextArea
+                    value={text}
+                    onChange={(e) => setText(e.target.value)}
+                    onPressEnter={(e) => {
+                      if (!e.shiftKey) {
+                        e.preventDefault();
+                        send();
+                      }
+                    }}
+                    placeholder="Type what you say to the buyer (Enter to send)"
+                    autoSize={{ minRows: 1, maxRows: 5 }}
+                    maxLength={2000}
+                    disabled={busy}
+                  />
+                  <Button type="primary" icon={<SendOutlined />} loading={busy} onClick={send} />
+                </Space.Compact>
+              ) : (
+                <Result
+                  status={state.end_reason === 'next_step' ? 'success' : 'info'}
+                  title={state.status === 'active' ? 'Call in progress' : `Call ended: ${ended?.text || state.status}`}
+                  subTitle={state.status === 'active' ? null : 'Your scorecard with feedback on each skill will appear here once scoring is switched on.'}
+                  extra={<Button onClick={() => navigate(`/learn/programs/${data.session.programId}/roleplay`)}>Back to roleplay</Button>}
+                  style={{ padding: 8 }}
+                />
+              )}
+            </div>
+          </Card>
+        </Col>
+      </Row>
+    </>
+  );
+}
