@@ -9,3 +9,4 @@
 | Prompt | Route | Output schema |
 | :--- | :--- | :--- |
 | `segment_profile.v1.md` | `segment_profile` (Tier 3) | `schemas/segmentProfile.js` |
+| `objection_library.v1.md` | `objection_library` (Tier 3) | `schemas/objectionLibrary.js` |

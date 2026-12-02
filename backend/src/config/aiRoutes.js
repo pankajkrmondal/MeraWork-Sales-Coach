@@ -10,8 +10,11 @@
  */
 export const AI_ROUTES = Object.freeze({
   // Tier 3: one-time authoring
-  segment_profile: { tier: 'tier3', maxTokens: 4000, cache: 'input' },
-  objection_library: { tier: 'tier3', maxTokens: 8000, cache: 'input' },
+  // 6000: the larger industry pages (8 pain points, 7 FAQs) need more than 4000
+  segment_profile: { tier: 'tier3', maxTokens: 6000, cache: 'input' },
+  // One call per source group (competitor, trust, pricing, segment dimension…),
+  // kept small so a single call stays well inside the provider timeout
+  objection_library: { tier: 'tier3', maxTokens: 10000, cache: 'input' },
   course_outline: { tier: 'tier3', maxTokens: 8000, cache: 'input' },
   lesson_write: { tier: 'tier3', maxTokens: 8000, cache: 'input' },
   question_pool: { tier: 'tier3', maxTokens: 12000, cache: 'input' },

@@ -1,0 +1,74 @@
+{
+  "pricing_rule": "$4 or ₹325 per user per month billed monthly; $3 or ₹250 per user per month billed yearly ($36 or ₹3,000 per user per year); minimum two users; Enterprise is custom priced (private cloud or on premise, volume and multi year pricing); 14 day free trial with all features and no card.",
+  "groups": [
+    {
+      "key": "competitor:hubstaff",
+      "label": "Competitor: Hubstaff",
+      "focus": "Objections from buyers who use or are considering Hubstaff: \"we already use Hubstaff\", price, features, what Hubstaff does that Mera Work does not, switching effort.",
+      "urls": ["https://mera.work/comparisons/hubstaff-alternative/"],
+      "target": "10 to 14"
+    },
+    {
+      "key": "competitor:time-doctor",
+      "label": "Competitor: Time Doctor",
+      "focus": "Objections from buyers who use or are considering Time Doctor: \"we already use Time Doctor\", price, features, what Time Doctor does that Mera Work does not, switching effort.",
+      "urls": ["https://mera.work/comparisons/time-doctor-alternative/"],
+      "target": "10 to 14"
+    },
+    {
+      "key": "competitor:activtrak",
+      "label": "Competitor: ActivTrak",
+      "focus": "Objections from buyers who use or are considering ActivTrak: \"we already use ActivTrak\", price, productivity insights, what ActivTrak does that Mera Work does not, switching effort.",
+      "urls": ["https://mera.work/comparisons/activtrak-alternative/"],
+      "target": "10 to 14"
+    },
+    {
+      "key": "trust",
+      "label": "Trust: privacy, security, compliance and data residency",
+      "focus": "\"Is this spying on employees?\", \"Is it legal here?\", \"Where is our data stored?\", employee pushback, who can see what, keystrokes, screenshots, data retention, certifications.",
+      "urls": [
+        "https://mera.work/platform/security-and-privacy/",
+        "https://mera.work/platform/compliance/",
+        "https://mera.work/platform/hosting-and-data-residency/",
+        "https://mera.work/help/privacy-and-security/"
+      ],
+      "target": "14 to 20"
+    },
+    {
+      "key": "pricing",
+      "label": "Price, plans, trial and return on investment",
+      "focus": "\"Too expensive\", \"we only need part of it\", \"what does it cost for our team\", trial, cancellation and refunds, support levels, ROI.",
+      "urls": [
+        "https://mera.work/pricing/",
+        "https://mera.work/roi-calculator/",
+        "https://mera.work/refund-policy/",
+        "https://mera.work/sla/",
+        "https://mera.work/help/plans-and-billing/"
+      ],
+      "target": "10 to 14"
+    },
+    {
+      "key": "adoption",
+      "label": "Adoption, rollout and setup",
+      "focus": "\"It will be hard to roll out\", \"our IT team has no time\", operating systems, silent install, how long until first data, employee acceptance, integrations with existing tools.",
+      "urls": [
+        "https://mera.work/platform/how-it-works/",
+        "https://mera.work/platform/integrations/",
+        "https://mera.work/installation-guides/",
+        "https://mera.work/help/installing-the-app/"
+      ],
+      "target": "10 to 14"
+    },
+    {
+      "key": "proof",
+      "label": "Proof: does it work for companies like ours?",
+      "focus": "Sceptical buyers: \"does this actually improve anything?\", \"show me a company like us\", \"what results do customers get?\". Answer with the case studies, and tag industry and size where the case study makes it clear.",
+      "url_prefix": "https://mera.work/case-studies/",
+      "target": "10 to 16"
+    }
+  ],
+  "segment_groups": {
+    "focus": "Merge the objections and FAQs from these {{dimension}} segment profiles into one library. Keep segment-specific objections tagged with their segments; merge duplicates across segments and keep all their tags.",
+    "target": "15 to 25"
+  }
+}

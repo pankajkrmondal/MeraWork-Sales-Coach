@@ -2,6 +2,7 @@ import { App, Button, Card, Col, Progress, Row, Statistic, Table, Tabs, Typograp
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import api, { errorMessage } from '../../services/api.js';
+import ContentReview from './ContentReview.jsx';
 
 function usd(n) {
   return `$${Number(n || 0).toFixed(n < 1 ? 4 : 2)}`;
@@ -95,8 +96,9 @@ function PendingUsersPanel() {
 }
 
 /**
- * SuperAdmin home. Next: sources and sync queue (Sprint 2), content review and
- * publishing (Sprint 3), personas (Sprint 6).
+ * SuperAdmin home. Content review covers segment profiles and the objection
+ * library (Sprint 2). Next: course outline and lessons review (Sprint 3), sync
+ * queue, personas (Sprint 6).
  */
 export default function AdminHome() {
   return (
@@ -106,6 +108,7 @@ export default function AdminHome() {
         items={[
           { key: 'cost', label: 'AI cost', children: <CostPanel /> },
           { key: 'users', label: 'Sign-ups to approve', children: <PendingUsersPanel /> },
+          { key: 'content', label: 'Content review', children: <ContentReview /> },
         ]}
       />
     </>

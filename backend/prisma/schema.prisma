@@ -211,6 +211,41 @@ model product_segments {
   @@unique([product_id, dimension, name])
 }
 
+/// Objection and FAQ library (doc 09 step 1.10, doc 11 section 3.2). Built from
+/// the website now; email insights can add rows later (source_type email_insight).
+/// Used by lessons, the question pool, persona hidden objections and the Assistant.
+model objections {
+  id              String    @id @default(uuid()) @db.Uuid
+  organization_id String    @db.Uuid
+  product_id      String    @db.Uuid
+  /// price | privacy_trust | competitor | adoption | value_roi | fit_scope | setup_support | other
+  category        String    @db.VarChar(30)
+  /// Buyer's words
+  objection       String
+  /// Answer supported by the sources, 1–3 sentences
+  response        String
+  proof_point     String?
+  /// e.g. "Hubstaff" for competitor objections
+  competitor      String?   @db.VarChar(100)
+  /// e.g. ["industry:finance", "role:cfo"]
+  segment_tags    String[]  @default([])
+  source_urls     String[]  @default([])
+  /// Library group that produced it, e.g. "competitor:hubstaff", "trust", "segments"
+  group_key       String    @db.VarChar(50)
+  source_type     String    @default("website") @db.VarChar(20) // website | email_insight | manual
+  status          String    @default("draft") @db.VarChar(20) // draft | approved | rejected
+  content_hash    String    @db.Char(64)
+  prompt_version  String?   @db.VarChar(50)
+  model           String?   @db.VarChar(100)
+  /// The SuperAdmin who approved or rejected it, and when
+  approved_by     String?   @db.Uuid
+  approved_at     DateTime? @db.Timestamptz(6)
+  created_at      DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([product_id, content_hash])
+  @@index([product_id, status, category])
+}
+
 // ── Course ─────────────────────────────────────────────────────────
 
 model modules {

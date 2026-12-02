@@ -17,6 +17,10 @@
     "prisma:studio": "node scripts/run-prisma.mjs studio",
     "check:ai": "node scripts/check-ai.mjs",
     "check:sitemap": "node scripts/list-sitemap.mjs",
+    "ingest:website": "node scripts/ingest-website.mjs",
+    "search:kb": "node scripts/search-kb.mjs",
+    "build:segments": "node scripts/build-segments.mjs",
+    "build:objections": "node scripts/build-objections.mjs",
     "test:unit": "node --test \"src/tests/unit/*.test.js\"",
     "lint": "eslint src/"
   },

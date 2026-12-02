@@ -5,6 +5,7 @@ import { embedTexts } from '../../ai/embeddings.js';
 import { sha256 } from '../../utils/hash.js';
 import { chunkText } from './chunker.js';
 import { insertChunk, supersedeSourceChunks } from './kbStore.js';
+import { tagChunksWithSegments } from '../segments/segmentRegistry.js';
 
 /**
  * Chunks and embeds one source's text into kb_chunks (Road-Map doc 09, step 1.4).
@@ -22,7 +23,9 @@ export async function indexSource(sourceId) {
     return { chunks: 0, embedded: 0 };
   }
 
-  const chunks = chunkText(source.text);
+  // The page title goes on every chunk, so a chunk such as "Choose Mera Work if…"
+  // still says which page (and which competitor or segment) it came from
+  const chunks = chunkText(source.text).map((c) => (source.title ? `${source.title}\n\n${c}` : c));
   const hashes = chunks.map((c) => sha256(c));
 
   const existing = await prisma.$queryRawUnsafe(
@@ -56,6 +59,8 @@ export async function indexSource(sourceId) {
     source.id,
     hashes,
   );
+
+  await tagChunksWithSegments({ productId: source.product_id, sourceId: source.id });
 
   logger.info('Indexed source', { url: source.url, chunks: chunks.length, embedded: fresh.length });
   return { chunks: chunks.length, embedded: fresh.length };
