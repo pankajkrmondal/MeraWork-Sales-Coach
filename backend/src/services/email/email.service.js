@@ -78,11 +78,16 @@ export async function sendEmail({ to, subject, text }) {
     return { delivered: false, logged: true };
   }
 
-  const recipient = config.email.redirectTo || to;
+  // SC_EMAIL_REDIRECT_TO may list several addresses (comma or semicolon separated);
+  // Graph needs each one as its own recipient.
+  const recipients = String(config.email.redirectTo || to)
+    .split(/[,;]/)
+    .map((a) => a.trim())
+    .filter(Boolean);
   const message = {
     subject: config.email.redirectTo ? `[to ${to}] ${subject}` : subject,
     body: { contentType: 'HTML', content: textToHtml(text) },
-    toRecipients: [{ emailAddress: { address: recipient } }],
+    toRecipients: recipients.map((address) => ({ emailAddress: { address } })),
   };
   const res = await fetchWithNetRetry(`${GRAPH}/users/${encodeURIComponent(config.email.sender)}/sendMail`, {
     method: 'POST',
