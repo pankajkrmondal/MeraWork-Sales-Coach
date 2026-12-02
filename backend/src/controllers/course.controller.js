@@ -10,6 +10,7 @@ import { QUEUES } from '../queues/index.js';
 import { enqueue, jobStatus } from '../queues/enqueue.js';
 import { sha256 } from '../utils/hash.js';
 import * as pool from '../services/quiz/questionPool.service.js';
+import * as revisions from '../services/course/lessonRevision.service.js';
 import { approveLesson as approveLessonService, approveOutline as approveOutlineService, publishModule as publishModuleService } from '../services/course/courseState.service.js';
 
 const GENERATE_JOB = { attempts: 1 }; // the gateway already retries provider errors
@@ -37,7 +38,13 @@ export const getCourse = catchAsync(async (req, res) => {
     include: {
       modules: {
         orderBy: { sort_order: 'asc' },
-        include: { lessons: { orderBy: { sort_order: 'asc' } }, _count: { select: { module_chunks: true } } },
+        include: {
+          lessons: {
+            orderBy: { sort_order: 'asc' },
+            include: { revisions: { where: { status: 'draft' }, orderBy: { created_at: 'desc' }, take: 1 } },
+          },
+          _count: { select: { module_chunks: true } },
+        },
       },
     },
   });
@@ -113,7 +120,7 @@ export const regenerateLesson = catchAsync(async (req, res) => {
  */
 export const updateLesson = catchAsync(async (req, res) => {
   const lesson = await lessonInOrg(req.params.id, req.user.organization_id);
-  if (lesson.module.status === 'published') throw new AppError('Lessons of a published module cannot be edited.', 409);
+  if (lesson.module.status === 'published') throw new AppError('This module is published: use "Revise" to change the lesson. Learners keep the live text until the revision is approved.', 409);
   const { title, focus, source_urls, content_md, key_points } = req.body;
   const data = {};
   if (title !== undefined) data.title = title;
@@ -143,6 +150,59 @@ export const publishModule = catchAsync(async (req, res) => {
   const module = await moduleInOrg(req.params.id, req.user.organization_id);
   const result = await publishModuleService({ moduleId: module.id, userId: req.user.id });
   res.json({ success: true, ...result });
+});
+
+// ── Lesson revisions (lessons of published modules) ───────────────────
+
+async function revisionInOrg(id, orgId) {
+  const r = await prisma.lesson_revisions.findFirst({ where: { id, lesson: { module: { organization_id: orgId } } } });
+  if (!r) throw new AppError('Revision not found.', 404);
+  return r;
+}
+
+/** Starts a draft revision; origin "ai" also queues a rewrite from the current website text. */
+export const startRevision = catchAsync(async (req, res) => {
+  const lesson = await lessonInOrg(req.params.id, req.user.organization_id);
+  const { origin, note, contentUpdateId } = req.body;
+  if (contentUpdateId) {
+    const update = await prisma.content_updates.findFirst({ where: { id: contentUpdateId, product: { organization_id: req.user.organization_id } } });
+    if (!update) throw new AppError('Website update not found.', 404);
+  }
+  const { revision, created } = await revisions.startRevision({ lessonId: lesson.id, userId: req.user.id, origin, note, contentUpdateId });
+  let jobId = null;
+  if (origin === 'ai') {
+    try {
+      jobId = await enqueue(QUEUES.GENERATE, 'lesson-revision', { revisionId: revision.id, userId: req.user.id }, GENERATE_JOB);
+    } catch (err) {
+      // The draft copy stays usable for a hand edit
+      await revisions.markRewriteFailed(revision.id, err.message);
+      throw err;
+    }
+  }
+  res.status(created ? 201 : 200).json({ success: true, revision, jobId });
+});
+
+export const editRevision = catchAsync(async (req, res) => {
+  const r = await revisionInOrg(req.params.id, req.user.organization_id);
+  const revision = await revisions.editRevision({ revisionId: r.id, contentMd: req.body.content_md, keyPoints: req.body.key_points });
+  res.json({ success: true, revision });
+});
+
+export const approveRevision = catchAsync(async (req, res) => {
+  const r = await revisionInOrg(req.params.id, req.user.organization_id);
+  res.json({ success: true, ...(await revisions.approveRevision({ revisionId: r.id, userId: req.user.id })) });
+});
+
+export const rejectRevision = catchAsync(async (req, res) => {
+  const r = await revisionInOrg(req.params.id, req.user.organization_id);
+  res.json({ success: true, revision: await revisions.rejectRevision({ revisionId: r.id, userId: req.user.id }) });
+});
+
+/** Tier 1 re-check of a revised lesson's questions (one call, about $0.001); runs inline. */
+export const recheckLessonQuestions = catchAsync(async (req, res) => {
+  const lesson = await lessonInOrg(req.params.id, req.user.organization_id);
+  const result = await revisions.recheckLessonQuestions({ lessonId: lesson.id, userId: req.user.id });
+  res.json({ success: true, checked: result.checked, flagged: result.flagged });
 });
 
 // ── Question pool (doc 09 steps 4.1–4.2) ─────────────────────────────

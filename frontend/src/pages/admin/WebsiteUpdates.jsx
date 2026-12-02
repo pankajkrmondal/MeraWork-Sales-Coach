@@ -16,6 +16,24 @@ const TYPE = {
   removed: { color: 'orange', text: 'page removed' },
 };
 
+/** Starts a draft revision of a flagged lesson, with the website change as its note. */
+function ReviseButton({ u, lesson }) {
+  const { message } = App.useApp();
+  const queryClient = useQueryClient();
+  const facts = u.proposal?.classification?.changed_facts || [];
+  const note = [`Website change on ${u.url}: ${u.summary || ''}`, ...facts.map((f) => `- ${f}`)].join('\n').slice(0, 2000);
+  const start = useMutation({
+    mutationFn: () => api.post(`/admin/lessons/${lesson.id}/revisions`, { origin: 'copy', note, contentUpdateId: u.id }),
+    onSuccess: (r) => {
+      message.success(r.status === 201 ? 'Draft revision started: edit it or rewrite it with AI in Admin → Course' : 'This lesson already has a draft revision in Admin → Course');
+      queryClient.invalidateQueries({ queryKey: ['course'] });
+    },
+    onError: (err) => message.error(errorMessage(err)),
+  });
+  if (lesson.status !== 'approved') return null;
+  return <Button size="small" type="link" loading={start.isPending} onClick={() => start.mutate()}>Start revision</Button>;
+}
+
 function UpdateDetail({ u }) {
   const p = u.proposal || {};
   const a = p.affected;
@@ -35,10 +53,21 @@ function UpdateDetail({ u }) {
       )}
       {a && (
         <Card size="small" title={`Affected content: ${a.lessons.length} lesson(s), ${a.questions.length} question(s)`}>
-          {a.lessons.map((l) => <div key={l.id}>Lesson: M{l.module.sort_order} {l.module.title} → {l.title} <Tag>{l.status}</Tag></div>)}
+          {a.lessons.map((l) => (
+            <div key={l.id}>
+              Lesson: M{l.module.sort_order} {l.module.title} → {l.title} <Tag>{l.status}</Tag>
+              {u.status === 'approved' && <ReviseButton u={u} lesson={l} />}
+            </div>
+          ))}
           {a.questions.slice(0, 20).map((q) => <div key={q.id}><Typography.Text type="secondary">Question:</Typography.Text> {q.stem} <Tag>{q.status}</Tag></div>)}
           {a.questions.length > 20 && <Typography.Text type="secondary">…and {a.questions.length - 20} more</Typography.Text>}
-          <div><Typography.Text type="secondary">Approving does not edit these; review and correct them in Admin → Course.</Typography.Text></div>
+          <div>
+            <Typography.Text type="secondary">
+              {u.status === 'approved'
+                ? 'Lessons are not edited automatically: "Start revision" drafts a change (learners keep the live text until it is approved in Admin → Course).'
+                : 'Approving does not edit these. After approval, start a revision of each lesson here or in Admin → Course.'}
+            </Typography.Text>
+          </div>
         </Card>
       )}
       {p.chapter && (

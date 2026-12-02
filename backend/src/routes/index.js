@@ -130,6 +130,25 @@ router.post('/admin/lessons/:id/regenerate', ...superAdmin, validate(regenerateB
 router.post('/admin/lessons/:id/approve', ...superAdmin, course.approveLesson);
 router.get('/admin/jobs/:jobId', ...superAdmin, course.getJob);
 
+// Lesson revisions: changing a lesson of a published module (live text stays until approved)
+const revisionStart = z.object({
+  origin: z.enum(['copy', 'ai']).default('copy'),
+  note: z.string().trim().max(2000).optional(),
+  contentUpdateId: z.string().uuid().optional(),
+});
+const revisionEdit = z
+  .object({
+    content_md: z.string().trim().min(20).max(60000),
+    key_points: z.array(z.string().trim().min(2).max(500)).max(10),
+  })
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, 'Nothing to update');
+router.post('/admin/lessons/:id/revisions', ...superAdmin, validate(revisionStart), course.startRevision);
+router.post('/admin/lessons/:id/questions/recheck', ...superAdmin, course.recheckLessonQuestions);
+router.patch('/admin/lesson-revisions/:id', ...superAdmin, validate(revisionEdit), course.editRevision);
+router.post('/admin/lesson-revisions/:id/approve', ...superAdmin, course.approveRevision);
+router.post('/admin/lesson-revisions/:id/reject', ...superAdmin, course.rejectRevision);
+
 // Question pool review (doc 09 steps 4.1–4.2)
 const questionStatusFilter = z.object({ status: z.enum(['unverified', 'checked', 'flagged', 'verified', 'retired']).optional() });
 const questionEdit = z

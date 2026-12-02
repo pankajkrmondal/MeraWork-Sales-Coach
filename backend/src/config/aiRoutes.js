@@ -38,9 +38,13 @@ export const AI_ROUTES = Object.freeze({
   sync_new_chapter: { tier: 'tier3', maxTokens: 8000, cache: 'input', timeoutMs: 240_000 },
 
   // Tier 1: high volume
-  // One call per lesson, checking all its questions at once
-  question_verify: { tier: 'tier1', maxTokens: 2500, cache: 'input' },
-  assistant_answer: { tier: 'tier1', maxTokens: 800, cache: 'first_turn' },
+  // One call per lesson, checking all its questions at once (up to 14). Default
+  // reasoning kept for accuracy; 2500 left too little room for it (raised 2 Dec,
+  // before the first run). Only tokens used are billed (~$0.004 at the cap)
+  question_verify: { tier: 'tier1', maxTokens: 8000, cache: 'input' },
+  // Streamed. 800 with default reasoning came close to a cut-off (541 used on
+  // 2 Dec); 'low' also shortens the wait for the first word
+  assistant_answer: { tier: 'tier1', maxTokens: 1500, cache: 'first_turn', reasoningEffort: 'low' },
   // 1000 covers low-effort reasoning plus a 1–3 sentence reply and the state line
   roleplay_practice: { tier: 'tier1', maxTokens: 1000, cache: 'none', promptCache: true, reasoningEffort: 'low' },
   // A scorecard is ~1,500 tokens of JSON; headroom for low-effort reasoning.
@@ -51,6 +55,8 @@ export const AI_ROUTES = Object.freeze({
   practice_persona: { tier: 'tier1', maxTokens: 8000, cache: 'input', timeoutMs: 150_000, reasoningEffort: 'low' },
   // Evals only (scripts/roleplay-sim.mjs): an AI salesperson at a set skill level
   roleplay_learner_sim: { tier: 'tier1', maxTokens: 1200, cache: 'none', reasoningEffort: 'low' },
+  // Evals only (scripts/eval-injection.mjs): did a buyer reply resist an injection attempt?
+  eval_injection_judge: { tier: 'tier1', maxTokens: 1500, cache: 'none', reasoningEffort: 'low' },
   // One call per changed page; 400 left no room for default reasoning (see reasoningEffort)
   sync_classify: { tier: 'tier1', maxTokens: 1500, cache: 'input', reasoningEffort: 'low' },
 

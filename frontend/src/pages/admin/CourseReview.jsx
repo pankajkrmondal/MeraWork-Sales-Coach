@@ -41,9 +41,165 @@ function useJobWatcher(productId) {
   return { job, state: data?.state, watch: (id, label) => setJob({ id, label }) };
 }
 
+// ── Lesson revisions (published modules) ──────────────────────────────
+
+/** Lines only in the live text (removed) and only in the revision (added). */
+function lineChanges(live, next) {
+  const a = String(live || '').split('\n').map((l) => l.trim()).filter(Boolean);
+  const b = String(next || '').split('\n').map((l) => l.trim()).filter(Boolean);
+  const inA = new Set(a);
+  const inB = new Set(b);
+  return { removed: a.filter((l) => !inB.has(l)), added: b.filter((l) => !inA.has(l)) };
+}
+
+const REVISION_COST_NOTE = 'One Opus lesson call, about $0.10';
+
+/**
+ * A published lesson stays live for learners while its revision is drafted.
+ * Approving puts the revision live and sends the lesson's questions back for a re-check.
+ */
+function RevisionPanel({ lesson, productId, onJob, busy }) {
+  const { message } = App.useApp();
+  const queryClient = useQueryClient();
+  const [form] = Form.useForm();
+  const [note, setNote] = useState('');
+  const revision = lesson.revisions?.[0] || null;
+  const refresh = () => queryClient.invalidateQueries({ queryKey: ['course', productId] });
+  const fail = (err) => { message.error(errorMessage(err)); refresh(); };
+
+  const start = useMutation({
+    mutationFn: (origin) => api.post(`/admin/lessons/${lesson.id}/revisions`, { origin, note: note || undefined }),
+    onSuccess: (r, origin) => {
+      if (origin === 'ai' && r.data.jobId) onJob(r.data.jobId, `Rewriting "${lesson.title}"`);
+      else message.success('Draft revision started from the live text');
+      refresh();
+    },
+    onError: fail,
+  });
+  const save = useMutation({
+    mutationFn: (values) => api.patch(`/admin/lesson-revisions/${revision.id}`, values),
+    onSuccess: () => { message.success('Revision saved (learners still see the live lesson)'); refresh(); },
+    onError: fail,
+  });
+  const approve = useMutation({
+    mutationFn: () => api.post(`/admin/lesson-revisions/${revision.id}/approve`),
+    onSuccess: (r) => {
+      const n = r.data.questionsToRecheck;
+      message.success(`Revision is live.${n ? ` ${n} question(s) of this lesson left the quiz for a re-check.` : ''}`);
+      refresh();
+      queryClient.invalidateQueries({ queryKey: ['questions'] });
+    },
+    onError: fail,
+  });
+  const reject = useMutation({
+    mutationFn: () => api.post(`/admin/lesson-revisions/${revision.id}/reject`),
+    onSuccess: () => { message.success('Revision rejected; the live lesson is unchanged'); refresh(); },
+    onError: fail,
+  });
+  const recheck = useMutation({
+    mutationFn: () => api.post(`/admin/lessons/${lesson.id}/questions/recheck`),
+    onSuccess: (r) => {
+      message.success(`${r.data.checked} checked, ${r.data.flagged} flagged. Approve the checked ones under "Quiz questions".`);
+      queryClient.invalidateQueries({ queryKey: ['questions'] });
+    },
+    onError: (err) => message.error(errorMessage(err)),
+  });
+
+  const recheckButton = (
+    <Popconfirm title="Check this lesson's waiting questions against its live text? (Tier 1, about $0.001)" onConfirm={() => recheck.mutate()}>
+      <Button size="small" loading={recheck.isPending}>Re-check this lesson&apos;s questions</Button>
+    </Popconfirm>
+  );
+
+  if (!revision) {
+    return (
+      <Space direction="vertical" style={{ width: '100%' }}>
+        <Alert
+          type="info"
+          showIcon
+          message="This module is published. Changes go into a draft revision; learners keep the live text until a SuperAdmin approves it."
+        />
+        <Input.TextArea
+          autoSize={{ minRows: 2 }}
+          value={note}
+          onChange={(e) => setNote(e.target.value)}
+          placeholder="Why it changes, e.g. 'the price page changed', 'add the new Linux agent'. Used as the writer's note for an AI rewrite."
+        />
+        <Space wrap>
+          <Button loading={start.isPending && start.variables === 'copy'} onClick={() => start.mutate('copy')}>Start a hand edit</Button>
+          <Popconfirm title={`Rewrite from the lesson's pages as they are now? ${REVISION_COST_NOTE}.`} onConfirm={() => start.mutate('ai')}>
+            <Button disabled={busy} loading={start.isPending && start.variables === 'ai'}>Rewrite with AI</Button>
+          </Popconfirm>
+          {recheckButton}
+        </Space>
+      </Space>
+    );
+  }
+
+  const running = revision.ai_status === 'running';
+  const changes = lineChanges(lesson.content_md, revision.content_md);
+  return (
+    <Space direction="vertical" style={{ width: '100%' }} size="middle">
+      {running && <Alert type="info" showIcon message="The AI is rewriting this lesson. This takes one to two minutes." />}
+      {revision.ai_status === 'failed' && (
+        <Alert type="error" showIcon message="The AI rewrite did not finish" description={`${revision.error || ''} The draft keeps the live text; edit it by hand or try again.`} />
+      )}
+      {(revision.warnings || []).map((w) => <Alert key={w} type="warning" showIcon message={w} />)}
+      <Descriptions size="small" column={1} bordered>
+        <Descriptions.Item label="Started">{new Date(revision.created_at).toLocaleString()} · {revision.origin === 'ai' ? 'AI rewrite' : 'hand edit'}</Descriptions.Item>
+        {revision.note && <Descriptions.Item label="Note">{revision.note}</Descriptions.Item>}
+        {revision.model && revision.origin === 'ai' && <Descriptions.Item label="Generated by">{revision.model} · {revision.prompt_version}</Descriptions.Item>}
+        <Descriptions.Item label="Changes">
+          {changes.added.length + changes.removed.length === 0
+            ? <Typography.Text type="secondary">No text changes yet{JSON.stringify(revision.key_points) !== JSON.stringify(lesson.key_points) ? ' (key points changed)' : ''}.</Typography.Text>
+            : (
+              <div style={{ maxHeight: 220, overflow: 'auto', fontSize: 12 }}>
+                {changes.removed.map((l) => <div key={`-${l}`} style={{ color: '#cf1322' }}>− {l}</div>)}
+                {changes.added.map((l) => <div key={`+${l}`} style={{ color: '#389e0d' }}>+ {l}</div>)}
+              </div>
+            )}
+        </Descriptions.Item>
+      </Descriptions>
+      <Form
+        key={`${revision.id}-${revision.updated_at}`}
+        form={form}
+        layout="vertical"
+        disabled={running}
+        initialValues={{ content_md: revision.content_md, key_points: revision.key_points }}
+        onFinish={(values) => save.mutate(values)}
+      >
+        <Form.Item name="content_md" label="Revised content (Markdown)" rules={[{ required: true, min: 20 }]}>
+          <Input.TextArea autoSize={{ minRows: 12, maxRows: 26 }} style={{ fontFamily: 'monospace' }} />
+        </Form.Item>
+        <Form.Item name="key_points" label="Key points"><Select mode="tags" /></Form.Item>
+        <Space wrap>
+          <Button htmlType="submit" loading={save.isPending}>Save draft</Button>
+          <Popconfirm
+            title="Put this revision live?"
+            description="Learners see the new text at once. This lesson's quiz questions leave the quiz until they are re-checked and approved again."
+            onConfirm={() => approve.mutate()}
+          >
+            <Button type="primary" disabled={running} loading={approve.isPending}>Approve and publish</Button>
+          </Popconfirm>
+          <Popconfirm title={`Rewrite this draft with AI? ${REVISION_COST_NOTE}. Hand edits in the draft are replaced.`} onConfirm={() => start.mutate('ai')}>
+            <Button disabled={busy || running}>Rewrite with AI</Button>
+          </Popconfirm>
+          <Popconfirm title="Reject this revision? The live lesson stays as it is." onConfirm={() => reject.mutate()}>
+            <Button danger disabled={running} loading={reject.isPending}>Reject</Button>
+          </Popconfirm>
+          {recheckButton}
+        </Space>
+      </Form>
+      <Card size="small" title="Preview of the revision">
+        <Markdown>{revision.content_md}</Markdown>
+      </Card>
+    </Space>
+  );
+}
+
 // ── Lesson drawer: preview and edit ───────────────────────────────────
 
-function LessonDrawer({ lesson, moduleStatus, onClose, productId }) {
+function LessonDrawer({ lesson, moduleStatus, onClose, productId, onJob, busy, initialTab = 'preview' }) {
   const { message } = App.useApp();
   const queryClient = useQueryClient();
   const [form] = Form.useForm();
@@ -63,6 +219,7 @@ function LessonDrawer({ lesson, moduleStatus, onClose, productId }) {
   return (
     <Drawer open width={860} title={`${lesson.sort_order}. ${lesson.title}`} onClose={onClose} destroyOnHidden>
       <Tabs
+        defaultActiveKey={initialTab}
         items={[
           {
             key: 'preview',
@@ -113,6 +270,13 @@ function LessonDrawer({ lesson, moduleStatus, onClose, productId }) {
               </Form>
             ),
           },
+          ...(!editable && lesson.status === 'approved'
+            ? [{
+                key: 'revision',
+                label: lesson.revisions?.length ? 'Revision (draft)' : 'Revise',
+                children: <RevisionPanel lesson={lesson} productId={productId} onJob={onJob} busy={busy} />,
+              }]
+            : []),
         ]}
       />
     </Drawer>
@@ -280,6 +444,12 @@ function QuestionsPanel({ module, onJob, busy }) {
 
 // ── One module panel ──────────────────────────────────────────────────
 
+function RevisionTag({ revision }) {
+  if (revision.ai_status === 'running') return <Tag color="processing">rewriting…</Tag>;
+  if (revision.ai_status === 'failed') return <Tooltip title={revision.error}><Tag color="red">rewrite failed</Tag></Tooltip>;
+  return <Tooltip title={revision.note || 'Learners still see the live lesson'}><Tag color="purple">revision draft</Tag></Tooltip>;
+}
+
 function ModulePanel({ module, productId, onJob, busy, onOpenLesson, onEditModule }) {
   const { message, modal } = App.useApp();
   const queryClient = useQueryClient();
@@ -357,9 +527,10 @@ function ModulePanel({ module, productId, onJob, busy, onOpenLesson, onEditModul
             title: 'Status',
             width: 110,
             render: (_, l) => (
-              <Space size={4}>
+              <Space size={4} wrap>
                 <Tag color={LESSON_STATUS[l.status]}>{l.status}</Tag>
                 {l.plan?.warnings?.length > 0 && <Tooltip title={l.plan.warnings.join('\n')}><Tag color="orange">!</Tag></Tooltip>}
+                {l.revisions?.[0] && <RevisionTag revision={l.revisions[0]} />}
               </Space>
             ),
           },
@@ -373,6 +544,9 @@ function ModulePanel({ module, productId, onJob, busy, onOpenLesson, onEditModul
                 )}
                 {canWrite && l.status !== 'planned' && (
                   <Button size="small" disabled={busy} onClick={() => askRegenerate(l)}>Regenerate</Button>
+                )}
+                {module.status === 'published' && l.status === 'approved' && (
+                  <Button size="small" onClick={() => onOpenLesson(l, module.status, 'revision')}>{l.revisions?.length ? 'Open revision' : 'Revise'}</Button>
                 )}
               </Space>
             ),
@@ -496,7 +670,7 @@ export default function CourseReview() {
                 productId={productId}
                 busy={busy}
                 onJob={watch}
-                onOpenLesson={(l, moduleStatus) => setLesson({ lesson: l, moduleStatus })}
+                onOpenLesson={(l, moduleStatus, tab = 'preview') => setLesson({ lesson: l, moduleStatus, tab })}
                 onEditModule={setEditModule}
               />
             ),
@@ -505,7 +679,15 @@ export default function CourseReview() {
       )}
 
       {openLesson && (
-        <LessonDrawer lesson={openLesson} moduleStatus={lesson.moduleStatus} productId={productId} onClose={() => setLesson(null)} />
+        <LessonDrawer
+          lesson={openLesson}
+          moduleStatus={lesson.moduleStatus}
+          initialTab={lesson.tab}
+          productId={productId}
+          onJob={watch}
+          busy={busy}
+          onClose={() => setLesson(null)}
+        />
       )}
       {editModule && <ModuleEditModal module={editModule} productId={productId} onClose={() => setEditModule(null)} />}
     </>

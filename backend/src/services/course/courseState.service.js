@@ -73,15 +73,20 @@ export async function publishModule({ moduleId, userId }) {
     throw new AppError(`Approve every lesson first. Waiting: ${pending.map((l) => l.title).join(', ') || 'no lessons'}`, 409);
   }
 
-  await mapModuleChunks(moduleId);
-  const chunks = await prisma.$executeRawUnsafe(
-    `UPDATE kb_chunks SET status = 'published'
-      WHERE status = 'draft' AND id IN (SELECT chunk_id FROM module_chunks WHERE module_id = $1::uuid)`,
-    moduleId,
-  );
+  const chunks = await publishModuleChunks(moduleId);
   await prisma.modules.update({
     where: { id: moduleId },
     data: { status: 'published', published_by: userId, published_at: new Date() },
   });
   return { lessons: module.lessons.length, chunksPublished: chunks };
+}
+
+/** Re-maps the module's chunks and publishes any still in draft (the Assistant searches published chunks only). */
+export async function publishModuleChunks(moduleId) {
+  await mapModuleChunks(moduleId);
+  return prisma.$executeRawUnsafe(
+    `UPDATE kb_chunks SET status = 'published'
+      WHERE status = 'draft' AND id IN (SELECT chunk_id FROM module_chunks WHERE module_id = $1::uuid)`,
+    moduleId,
+  );
 }

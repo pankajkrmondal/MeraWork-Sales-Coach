@@ -304,9 +304,48 @@ model lessons {
   approved_at    DateTime? @db.Timestamptz(6)
   created_at     DateTime  @default(now()) @db.Timestamptz(6)
 
-  module modules @relation(fields: [module_id], references: [id], onDelete: Cascade)
+  module    modules            @relation(fields: [module_id], references: [id], onDelete: Cascade)
+  revisions lesson_revisions[]
 
   @@unique([module_id, sort_order])
+}
+
+/// A new version of a lesson in a published module (for example after the daily
+/// sync flags it). Learners keep seeing the live lesson until a SuperAdmin
+/// approves the revision; approval copies it into the lesson, keeps the old text
+/// in `previous`, and sends the lesson's quiz questions back for a re-check.
+/// Status: draft (being written or edited) → approved | rejected. One draft per lesson.
+model lesson_revisions {
+  id                String    @id @default(uuid()) @db.Uuid
+  lesson_id         String    @db.Uuid
+  content_md        String    @default("")
+  key_points        Json      @default("[]")
+  source_refs       Json      @default("[]")
+  /// Why the lesson is revised (reviewer note, or the website change behind it)
+  note              String?
+  /// The daily-sync item that led to this revision, if any
+  content_update_id String?   @db.Uuid
+  /// copy (hand edit of the live text) | ai (rewritten from the current website text)
+  origin            String    @default("copy") @db.VarChar(10)
+  status            String    @default("draft") @db.VarChar(20) // draft | approved | rejected
+  /// AI rewrite running in the worker: none | running | failed (error in `error`)
+  ai_status         String    @default("none") @db.VarChar(10)
+  error             String?
+  /// Problems the reviewer must see (discount mention, removed sources, short text)
+  warnings          Json      @default("[]")
+  prompt_version    String?   @db.VarChar(50)
+  model             String?   @db.VarChar(100)
+  /// The live lesson as it was before this revision was approved
+  previous          Json?
+  created_by        String?   @db.Uuid
+  created_at        DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime  @default(now()) @updatedAt @db.Timestamptz(6)
+  reviewed_by       String?   @db.Uuid
+  reviewed_at       DateTime? @db.Timestamptz(6)
+
+  lesson lessons @relation(fields: [lesson_id], references: [id], onDelete: Cascade)
+
+  @@index([lesson_id, status])
 }
 
 /// A learner finished reading a lesson (doc 09 step 3.1)

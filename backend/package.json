@@ -35,6 +35,7 @@
     "build:personas": "node scripts/build-personas.mjs",
     "sim:roleplay": "node scripts/roleplay-sim.mjs",
     "eval:scoring": "node scripts/score-calibration.mjs",
+    "eval:injection": "node scripts/eval-injection.mjs",
     "sync:website": "node scripts/sync-website.mjs",
     "test:unit": "node --test \"src/tests/unit/*.test.js\"",
     "lint": "eslint src/"

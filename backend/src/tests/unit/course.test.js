@@ -79,3 +79,27 @@ test('checkLessonOutput: invented URLs removed; discounts and short lessons flag
   assert.ok(bad.warnings.some((w) => /Short lesson/.test(w)));
   assert.ok(bad.warnings.some((w) => /cites no source/.test(w)));
 });
+
+test('lesson revision: warnings, running rewrite and approval blockers', async () => {
+  const { approvalBlocker, revisionWarnings, rewriteRunning, STALE_AI_MS } = await import('../../services/course/lessonRevision.service.js');
+  const long = 'MeraWork tracks time and activity. '.repeat(60);
+  assert.deepEqual(revisionWarnings(long, ['Point one']), []);
+  assert.match(revisionWarnings('Too short.', [])[0], /Short lesson/);
+  assert.match(revisionWarnings(long, ['Offer 20% off to close'])[0], /discount amount/);
+  assert.match(revisionWarnings(`${long} Never offer discounts.`, [])[0], /Mentions discounts/);
+
+  const now = Date.now();
+  assert.equal(rewriteRunning({ ai_status: 'running', updated_at: new Date(now - 60_000) }, now), true);
+  assert.equal(rewriteRunning({ ai_status: 'running', updated_at: new Date(now - STALE_AI_MS - 1) }, now), false, 'a lost rewrite does not block forever');
+  assert.equal(rewriteRunning({ ai_status: 'failed', updated_at: new Date(now) }, now), false);
+
+  const lesson = { content_md: long, key_points: ['A'] };
+  const draft = { status: 'draft', ai_status: 'none', updated_at: new Date(now), content_md: `${long} New fact.`, key_points: ['A'] };
+  assert.equal(approvalBlocker(draft, lesson), null);
+  assert.match(approvalBlocker({ ...draft, status: 'approved' }, lesson), /already approved/);
+  assert.match(approvalBlocker({ ...draft, ai_status: 'running' }, lesson), /still running/);
+  assert.match(approvalBlocker({ ...draft, content_md: '  ' }, lesson), /no text/);
+  assert.match(approvalBlocker({ ...draft, key_points: ['Give a 15% discount'] }, lesson), /discount amount/);
+  assert.match(approvalBlocker({ ...draft, content_md: long }, lesson), /same as the live lesson/);
+  assert.equal(approvalBlocker({ ...draft, content_md: long, key_points: ['B'] }, lesson), null, 'a key-point change alone is a change');
+});

@@ -92,19 +92,56 @@ export function checkLessonOutput(output, allowedUrls) {
  * @param {boolean} [p.dryRun]   build the prompt and return its size; no AI call, no write, any module status
  */
 export async function writeLesson({ lessonId, note = '', regenerate = false, force = false, userId = null, dryRun = false }) {
-  const lesson = await prisma.lessons.findUniqueOrThrow({
-    where: { id: lessonId },
-    include: { module: { include: { program: { include: { product: true } }, lessons: { orderBy: { sort_order: 'asc' } } } } },
-  });
+  const lesson = await loadLessonForWriting(lessonId);
   const { module } = lesson;
-  const { program } = module;
-  const { product } = program;
 
   if (!dryRun) {
     if (module.status === 'draft') throw new AppError('Approve the course outline before writing lessons.', 409);
-    if (module.status === 'published') throw new AppError('This module is published. Lessons of a published module cannot be rewritten.', 409);
+    if (module.status === 'published') throw new AppError('This module is published. Revise its lessons instead (Admin → Course → Revise).', 409);
     if (lesson.status === 'approved' && !force) return { skipped: true, costUsd: 0, cached: false, warnings: [] };
   }
+
+  const written = await composeLesson({ lesson, note, regenerate, userId, dryRun });
+  if (dryRun) return written;
+  const { data, model, promptVersion, sourceUrls, warnings, costUsd, cached } = written;
+
+  await prisma.lessons.update({
+    where: { id: lesson.id },
+    data: {
+      content_md: data.content_md.trim(),
+      key_points: data.key_points,
+      source_refs: sourceUrls.map((url) => ({ url })),
+      plan: { ...(lesson.plan || {}), warnings },
+      status: 'draft',
+      content_hash: sha256(data.content_md),
+      prompt_version: promptVersion,
+      model,
+      generated_at: new Date(),
+      approved_by: null,
+      approved_at: null,
+    },
+  });
+  return { skipped: false, costUsd, cached, warnings };
+}
+
+/** A lesson with what composeLesson needs: module, program, product and the module's lesson list. */
+export function loadLessonForWriting(lessonId) {
+  return prisma.lessons.findUniqueOrThrow({
+    where: { id: lessonId },
+    include: { module: { include: { program: { include: { product: true } }, lessons: { orderBy: { sort_order: 'asc' } } } } },
+  });
+}
+
+/**
+ * One Tier 3 lesson call from the lesson's planned pages (as stored now) and
+ * objection items. Writes nothing: writeLesson stores the result in the lesson,
+ * a lesson revision stores it in the revision.
+ * @returns {Promise<{ data, model, promptVersion, sourceUrls, warnings, costUsd, cached } | { dryRun: true, inputTokens, pages, objections }>}
+ */
+export async function composeLesson({ lesson, note = '', regenerate = false, userId = null, dryRun = false }) {
+  const { module } = lesson;
+  const { program } = module;
+  const { product } = program;
 
   const facts = loadProductData(product.slug, 'product', {});
   const outline = module.outline || {};
@@ -155,25 +192,8 @@ export async function writeLesson({ lessonId, note = '', regenerate = false, for
 
   const allowedUrls = [...new Set([...pages.map((p) => p.url), ...objections.flatMap((o) => o.source_urls)])];
   const { sourceUrls, warnings } = checkLessonOutput(data, allowedUrls);
-  if (warnings.length) logger.warn('Lesson warnings', { lessonId, warnings });
-
-  await prisma.lessons.update({
-    where: { id: lesson.id },
-    data: {
-      content_md: data.content_md.trim(),
-      key_points: data.key_points,
-      source_refs: sourceUrls.map((url) => ({ url })),
-      plan: { ...(lesson.plan || {}), warnings },
-      status: 'draft',
-      content_hash: sha256(data.content_md),
-      prompt_version: prompt.version,
-      model,
-      generated_at: new Date(),
-      approved_by: null,
-      approved_at: null,
-    },
-  });
-  return { skipped: false, costUsd, cached, warnings };
+  if (warnings.length) logger.warn('Lesson warnings', { lessonId: lesson.id, warnings });
+  return { data, model, promptVersion: prompt.version, sourceUrls, warnings, costUsd, cached };
 }
 
 /** Writes every lesson of a module that is not approved yet, one at a time. */

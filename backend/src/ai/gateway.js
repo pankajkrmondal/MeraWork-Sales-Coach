@@ -250,6 +250,7 @@ export async function streamAI({
 
     const costUsd = await logUsage({
       route, tier: def.tier, model: result.model, userId, promptVersion, usage: result.usage, latencyMs, status: 'ok',
+      error: result.finishReason === 'length' ? 'output cut off at max_tokens' : undefined,
     });
     // A cut-off answer is shown, but never cached
     if (cacheKey && result.finishReason !== 'length') {
