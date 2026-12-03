@@ -33,6 +33,11 @@ export function getQueue(name) {
   return queues.get(name);
 }
 
+/** Worker processes connected to the generate queue; 0 means the worker is not running. */
+export function countWorkers() {
+  return getQueue(QUEUES.GENERATE).getWorkersCount();
+}
+
 export async function closeQueues() {
   await Promise.all([...queues.values()].map((q) => q.close()));
   queues.clear();

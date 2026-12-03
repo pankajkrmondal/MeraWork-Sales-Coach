@@ -3,7 +3,7 @@ import app from './app.js';
 import config from './config/index.js';
 import logger from './config/logger.js';
 import { connectDatabase, disconnectDatabase } from './config/database.js';
-import { disconnectRedis } from './config/redis.js';
+import { disconnectRedis, logRedisStatus } from './config/redis.js';
 import { checkConfiguredModels } from './ai/healthCheck.js';
 import { startDailySyncJob, stopDailySyncJob } from './jobs/dailySync.js';
 import { closeQueues } from './queues/index.js';
@@ -13,6 +13,9 @@ const server = http.createServer(app);
 async function startServer() {
   try {
     await connectDatabase();
+    // Queues need Redis; logins and learner pages do not, so a missing Redis is
+    // logged loudly but does not stop the API.
+    await logRedisStatus('API');
 
     // Configured AI models must exist on OpenRouter. Strict mode stops startup;
     // otherwise it logs an error and the app still starts.

@@ -1,0 +1,6 @@
+# Shell scripts run on Linux servers: always LF, or bash fails on "\r".
+*.sh text eol=lf
+
+# Bundled Windows Redis (redis/): binaries, never touch line endings.
+*.exe binary
+*.dll binary

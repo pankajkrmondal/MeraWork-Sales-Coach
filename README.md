@@ -28,83 +28,123 @@ sales-coach/
 │       ├── queues/ workers/ jobs/
 │       └── tests/unit/
 ├── frontend/src/          pages/learner, pages/admin, pages/manager, pages/verify …
+├── redis/                 Redis 5.0.14 for Windows (local development only)
+├── scripts/dev.mjs        `npm run dev`: Redis + API + worker + web in one terminal
 └── docs/                  developer notes
 ```
 
-## First-time setup
+## What has to run
 
-1. **Database.** On the shared PostgreSQL server, create `salescoach_dev` (and later `salescoach_staging`, `salescoach_prod`). Do not reuse ATS databases.
-2. **Backend env.** Copy `backend/.env.example` to `backend/.env.development` and fill in the values. Sales Coach reads only `SC_*` variables, so the ATS keys can be pasted in now and swapped for IT's dedicated keys later without code changes.
+Sales Coach is four processes. All four must run, locally and on every server:
+
+| Process | What it does | Local (port) | Server |
+| :--- | :--- | :--- | :--- |
+| **Redis** | Job queues (BullMQ) and cache. Keys start with `SC_REDIS_PREFIX` (`sc`, production `sc-prod`), so one Redis can be shared with the ATS | bundled `redis\redis-server.exe` (6379) | system service `redis-server` |
+| **API** | `backend/src/server.js`: every `/api` call, daily sync cron | 5100 | PM2 `sales-coach-<env>-backend` |
+| **Worker** | `backend/src/workers/index.js`: course generation, ingestion, website sync | none | PM2 `sales-coach-<env>-worker` |
+| **Web** | React app | Vite on 5174 (proxies `/api` to 5100) | `frontend/dist` served by nginx |
+
+Without Redis or the worker, logins and learner pages still work, but the admin "generate" buttons, ingestion and the daily sync do not. `GET /api/health` shows all of it:
+
+```json
+{"status":"ok","database":"ok","redis":"ok","workers":1,"env":"development"}
+```
+
+`status` is `ok` only when the database, Redis and at least one worker are up; otherwise it is `degraded`. The API and the worker also log `✅ Redis reachable` or `❌ Redis is not reachable` at startup.
+
+Ports 5100 and 5174 are chosen so Sales Coach can run next to the ATS (5000 and 5173) on the same machine.
+
+## Run locally (Windows)
+
+**Every day, one command** in the `sales-coach` folder:
+
+```powershell
+cd E:\MeraWork-Sales-Coach\sales-coach
+npm run dev
+```
+
+`scripts/dev.mjs` starts Redis (unless one is already running on 6379, for example the ATS one, which is then reused), then the API and the worker under nodemon (both restart when code in `backend/src` changes), then Vite. Every line is labelled `[redis]`, `[api]`, `[worker]` or `[web]`. Open http://localhost:5174. **Ctrl+C stops everything it started.** If port 5100 or 5174 is already taken, that part is assumed to be running in another terminal and is skipped.
+
+Redis keeps its data in `redis\dump.rdb` (not in git). BullMQ prints "recommended minimum Redis version 6.2" because the Windows build is 5.0.14: harmless, the ATS runs the same version.
+
+Running the parts separately still works (`backend`: `npm run dev`, `npm run dev:worker`; `frontend`: `npm run dev`), but then start Redis yourself with `redis\redis-server.exe redis\redis.windows.conf`.
+
+**First-time setup**
+
+1. **Database.** Development and staging share `salescoach_staging` on the PostgreSQL server; production gets its own `salescoach_prod`. Do not reuse ATS databases.
+2. **Env files.** Copy `backend/.env.example` to `backend/.env.development` and `frontend/.env.example` to `frontend/.env.development`, then fill in the values. Sales Coach reads only `SC_*` variables, so the ATS keys can be pasted in now and swapped for IT's dedicated keys later without code changes.
 3. **Install and create tables:**
    ```powershell
+   npm run setup              # npm install in backend and frontend
    cd backend
-   npm install
    npm run db:extensions      # CREATE EXTENSION vector (needs a DB user allowed to do this)
    npm run db:push            # create tables from prisma/schema.prisma
    npm run db:seed            # MeraWork product, Sales Coach program, rubric, admin users from SC_SEED_ADMIN_EMAILS
    npm run test:unit
-   npm run dev                # API on http://localhost:5100, health at /api/health
+   cd ..
+   npm run dev
    ```
-4. **Day-1 checks (Road-Map doc 10, Part C):**
+4. **Day-1 checks (Road-Map doc 10, Part C)**, in `backend`:
    ```powershell
    npm run check:sitemap      # lists mera.work pages by group, no AI cost
    npm run check:ai           # model IDs exist, one tiny call per tier, 768-dim embedding, costs logged (a few cents)
    ```
-5. **Frontend:**
-   ```powershell
-   cd ..\frontend
-   copy .env.example .env.development
-   npm install
-   npm run dev                # http://localhost:5174, proxies /api to the backend
-   ```
-
-Ports 5100 and 5174 are chosen so Sales Coach can run next to the ATS (5000 and 5173) on the same machine.
 
 ## Deploy (staging and production)
 
-Same steps as PEA. Each environment runs two PM2 processes, the API (`*-backend`) and the BullMQ worker (`*-worker`); see `backend/ecosystem.config.cjs`. The env files are not in git: put `frontend/.env.<env>` and `backend/.env.<env>` on the server first. Production uses `SC_PORT=5101`, the `salescoach_prod` database and its own JWT secret.
+| | Staging | Production |
+| :--- | :--- | :--- |
+| URL | https://salescoachstaging.aapnainfotech.com | not set up yet |
+| Folder | `/var/www/html/salescoach-staging-aapnainfotech` | `/var/www/html/salescoach-production-aapnainfotech` |
+| API port (`SC_PORT`) | 5100 | 5101 |
+| Database | `salescoach_staging` | `salescoach_prod` |
+| PM2 apps | `sales-coach-staging-backend`, `sales-coach-staging-worker` | `sales-coach-prod-backend`, `sales-coach-prod-worker` |
+| Redis prefix | `sc` | `sc-prod` |
+
+The env files are not in git: put `frontend/.env.<env>` and `backend/.env.<env>` on the server first. Production uses its own JWT secret.
 
 Unlike PEA, Sales Coach owns its database, so `prisma/schema.prisma` is the source of truth: use `db:push`, never `prisma db pull`. If a push would drop data, Prisma stops and asks; review the change, don't add `--accept-data-loss` blindly.
 
-**Staging**
+**Once per server** (skip what is already done for the ATS on the same server):
 
 ```bash
-cd /var/www/html/salescoach-staging-aapnainfotech/frontend
-npm ci
-npm run build:staging        # → dist/
+sudo apt install redis-server
+sudo systemctl enable --now redis-server   # starts now and at every boot
+redis-cli ping                              # PONG
+npm install -g pm2
+pm2 startup                                 # prints one sudo command: run it, so PM2 starts at boot
+```
 
+**Every deploy**, after the new code is on the server:
+
+```bash
 cd /var/www/html/salescoach-staging-aapnainfotech/backend
-npm ci
-npm run db:extensions:staging   # first deploy only (needs a DB user allowed to CREATE EXTENSION)
-npm run db:push:staging         # sync tables with prisma/schema.prisma
-npx prisma generate
-npm run db:seed:staging         # first deploy only
-pm2 start ecosystem.config.cjs --only "sales-coach-staging-backend,sales-coach-staging-worker"
-pm2 save
-pm2 logs sales-coach-staging-backend --lines 50
-pm2 reload sales-coach-staging-backend sales-coach-staging-worker
+bash deploy.sh staging            # add --first on the very first deploy
 ```
 
-**Production**
+`backend/deploy.sh` does, in order, and stops at the first failure:
+
+1. checks that `backend/.env.staging` and `frontend/.env.staging` exist;
+2. checks that Redis answers `PING` (stops with the install command if not);
+3. builds the frontend (`npm ci`, `npm run build:staging` → `frontend/dist`);
+4. `npm ci` in backend, `db:push:staging`, `prisma generate` (with `--first` also `db:extensions:staging` and `db:seed:staging`);
+5. starts **both** PM2 apps, API and worker, the first time and reloads them afterwards (each is checked on its own, so a missing worker gets started), then `pm2 save`;
+6. calls `/api/health` until it reports `ok` (database, Redis and worker), and exits with an error if it does not.
+
+Production is the same with `bash deploy.sh production` in the production folder.
+
+Because Redis is a system service and PM2 restores the saved API and worker at boot, all of it comes back after a server restart.
+
+Useful commands:
 
 ```bash
-cd /var/www/html/salescoach-production-aapnainfotech/frontend
-npm ci
-npm run build:prod           # → dist/
-
-cd /var/www/html/salescoach-production-aapnainfotech/backend
-npm ci
-npm run db:extensions:prod      # first deploy only
-npm run db:push:prod
-npx prisma generate
-npm run db:seed:prod            # first deploy only
-pm2 start ecosystem.config.cjs --only "sales-coach-prod-backend,sales-coach-prod-worker"
-pm2 save
-pm2 logs sales-coach-prod-backend --lines 50
-pm2 reload sales-coach-prod-backend sales-coach-prod-worker
+pm2 list                                            # both apps must be "online"
+pm2 logs sales-coach-staging-worker --lines 50
+curl -s http://127.0.0.1:5100/api/health            # needs "redis":"ok" and "workers":1
+redis-cli --scan --pattern 'sc:*' | head            # Sales Coach keys only
 ```
 
-`pm2 start` is needed only the first time; on later deploys `pm2 reload` picks up the new code. Use `npm ci` (not `npm ci --omit=dev`) because `prisma` and `cross-env` are dev dependencies.
+`npm ci` (not `npm ci --omit=dev`) is used because `prisma` and `cross-env` are dev dependencies.
 
 ## Rules that keep cost and quality under control
 
