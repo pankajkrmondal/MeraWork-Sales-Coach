@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Alert, App, Breadcrumb, Button, Card, Col, Input, Popconfirm, Result, Row, Space, Spin, Steps, Tag, Tooltip, Typography,
+  Alert, App, Breadcrumb, Button, Card, Col, Grid, Input, Popconfirm, Result, Row, Space, Spin, Steps, Tag, Tooltip, Typography,
 } from 'antd';
 import { DislikeOutlined, LikeOutlined, PhoneOutlined, SendOutlined } from '@ant-design/icons';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -68,6 +68,7 @@ export default function RoleplaySession() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [ratings, setRatings] = useState({});
+  const screens = Grid.useBreakpoint();
   const abortRef = useRef(null);
   const listRef = useRef(null); // the scrolling message list
   const scrolledRef = useRef(false);
@@ -174,7 +175,8 @@ export default function RoleplaySession() {
         ]}
       />
       <Row gutter={16}>
-        <Col xs={24} lg={8} style={{ marginBottom: 16 }}>
+        {/* Below lg the chat comes first and the buyer details follow it */}
+        <Col xs={{ span: 24, order: 2 }} lg={{ span: 8, order: 1 }} style={{ marginBottom: 16 }}>
           <Space direction="vertical" style={{ width: '100%' }}>
             <Space wrap>
               <Tag color={state.mode === 'certification' ? 'purple' : 'blue'}>{state.mode}</Tag>
@@ -194,9 +196,20 @@ export default function RoleplaySession() {
             </Card>
           </Space>
         </Col>
-        <Col xs={24} lg={16}>
+        <Col xs={{ span: 24, order: 1 }} lg={{ span: 16, order: 2 }} style={{ marginBottom: 16 }}>
           <Card
-            title={<Space><PhoneOutlined />{`Call with ${persona.name}`}</Space>}
+            title={(
+              <Space direction="vertical" size={0}>
+                <Space><PhoneOutlined />{`Call with ${persona.name}`}</Space>
+                {/* The side column sits below the chat on small screens, so repeat the essentials here */}
+                {!screens.lg && (
+                  <Space size={6} style={{ fontWeight: 400, fontSize: 12 }}>
+                    <Tag color={state.mode === 'certification' ? 'purple' : 'blue'} style={{ marginInlineEnd: 0 }}>{state.mode}</Tag>
+                    <Typography.Text type="secondary" style={{ fontSize: 12 }}>{state.learnerTurns}/{state.turnCap} messages</Typography.Text>
+                  </Space>
+                )}
+              </Space>
+            )}
             extra={active && (
               <Popconfirm title="End this call?" description="You cannot continue it afterwards." okText="End call" onConfirm={endCall} disabled={busy}>
                 <Button danger disabled={busy}>End call</Button>
@@ -253,11 +266,13 @@ export default function RoleplaySession() {
                   title={state.status === 'active' ? 'Call in progress' : `Call ended: ${ended?.text || state.status}`}
                   subTitle={state.status === 'active' ? null : 'Your scorecard is below.'}
                   extra={(
-                    <Space>
+                    <Space wrap style={{ justifyContent: 'center' }}>
                       <Button onClick={() => navigate(`/learn/programs/${data.session.programId}/roleplay`)}>Back to roleplay</Button>
                       {own && <Button onClick={() => navigate(`/learn/programs/${data.session.programId}/readiness`)}>My readiness</Button>}
                     </Space>
                   )}
+                  // Compact on small screens so the transcript keeps most of the card
+                  className={screens.lg ? undefined : 'mw-result-compact'}
                   style={{ padding: 8 }}
                 />
               )}
