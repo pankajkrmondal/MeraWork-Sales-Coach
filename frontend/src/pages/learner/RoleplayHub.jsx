@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import dayjs from 'dayjs';
 import api, { errorMessage } from '../../services/api.js';
+import { PageHeader } from '../../components/ui.jsx';
 
 export const END_REASON = {
   next_step: { color: 'green', text: 'next step agreed' },
@@ -132,12 +133,12 @@ export default function RoleplayHub() {
   return (
     <>
       <Breadcrumb style={{ marginBottom: 12 }} items={[{ title: <Link to="/learn">Learn</Link> }, { title: data.program.name }, { title: 'Roleplay' }]} />
-      <Typography.Title level={3}>Practise selling to AI buyers</Typography.Title>
-      <Typography.Paragraph type="secondary">
-        Each buyer has their own company, problems and concerns that they do not reveal at once. Ask questions before you pitch,
-        link what {data.program.product.name} does to their problems, answer their concerns, and agree a clear next step.
-        A call allows up to {data.turnCap} of your messages. Hinglish is fine.
-      </Typography.Paragraph>
+      <PageHeader
+        eyebrow="Roleplay"
+        title="Practise selling to"
+        accent="AI buyers"
+        subtitle={`Each buyer has their own company, problems and concerns that they do not reveal at once. Ask questions before you pitch, link what ${data.program.product.name} does to their problems, answer their concerns, and agree a clear next step. A call allows up to ${data.turnCap} of your messages. Hinglish is fine.`}
+      />
       {!data.practiceOpen && (
         <Alert
           type="info"

@@ -1,4 +1,6 @@
-import { App, Button, Card, Col, Progress, Row, Space, Statistic, Switch, Table, Tabs, Typography } from 'antd';
+import { App, Button, Card, Col, Progress, Row, Space, Switch, Table, Tabs, Typography } from 'antd';
+import { CalendarOutlined, ThunderboltOutlined } from '@ant-design/icons';
+import { IconTile, PageHeader } from '../../components/ui.jsx';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import api, { errorMessage } from '../../services/api.js';
@@ -31,28 +33,35 @@ function CostPanel() {
 
   return (
     <>
-      <Row gutter={16} style={{ marginBottom: 16 }}>
+      <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
         {['day', 'month'].map((p) => (
           <Col xs={24} md={12} key={p}>
             <Card loading={isLoading}>
-              <Statistic title={p === 'day' ? 'AI spend today (IST)' : 'AI spend this month'} value={usd(data?.[p]?.totalUsd)} />
+              <Space size={16} align="center" style={{ marginBottom: 12 }}>
+                <IconTile icon={p === 'day' ? <ThunderboltOutlined /> : <CalendarOutlined />} color={p === 'day' ? 'violet' : 'cyan'} />
+                <div>
+                  <div className="mw-stat-label" style={{ marginTop: 0 }}>{p === 'day' ? 'AI spend today (IST)' : 'AI spend this month'}</div>
+                  <div className="mw-stat-value">{usd(data?.[p]?.totalUsd)}</div>
+                </div>
+              </Space>
               <Progress
                 percent={Math.min(100, Math.round(((data?.[p]?.totalUsd || 0) / (data?.[p]?.capUsd || 1)) * 100))}
                 format={() => `cap ${usd(data?.[p]?.capUsd)}`}
+                strokeColor={{ '0%': '#7A5AF8', '100%': '#17B6DE' }}
               />
             </Card>
           </Col>
         ))}
       </Row>
       {data?.daily?.length > 0 && (
-        <Card title="Daily spend, last 14 days (IST)" style={{ marginBottom: 16 }}>
+        <Card title="Daily spend, last 14 days (IST)" style={{ marginBottom: 24 }}>
           <Space align="end" size={6} style={{ height: 120 }}>
             {data.daily.map((d) => {
               const max = Math.max(...data.daily.map((x) => x.cost_usd), 0.0001);
               return (
                 <Space key={d.day} direction="vertical" size={2} align="center">
                   <Typography.Text style={{ fontSize: 11 }}>{usd(d.cost_usd)}</Typography.Text>
-                  <div title={`${d.day}: ${d.calls} calls`} style={{ width: 28, height: Math.max(2, (d.cost_usd / max) * 70), background: '#4096ff', borderRadius: 3 }} />
+                  <div title={`${d.day}: ${d.calls} calls`} style={{ width: 28, height: Math.max(2, (d.cost_usd / max) * 70), background: 'linear-gradient(180deg,#7A5AF8,#5B3FD6)', borderRadius: 6 }} />
                   <Typography.Text type="secondary" style={{ fontSize: 11 }}>{dayjs(d.day).format('DD MMM')}</Typography.Text>
                 </Space>
               );
@@ -174,8 +183,14 @@ function SignupSettings() {
 export default function AdminHome() {
   return (
     <>
-      <Typography.Title level={3}>Admin</Typography.Title>
+      <PageHeader
+        eyebrow="Administration"
+        title="Control"
+        accent="centre"
+        subtitle="AI spend, sign-ups, course content, buyer personas, website updates and certificates in one place."
+      />
       <Tabs
+        className="mw-tabs"
         items={[
           { key: 'cost', label: 'AI cost', children: <CostPanel /> },
           { key: 'users', label: 'Sign-ups to approve', children: <PendingUsersPanel /> },

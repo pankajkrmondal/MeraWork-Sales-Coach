@@ -69,7 +69,8 @@ export default function RoleplaySession() {
   const [error, setError] = useState(null);
   const [ratings, setRatings] = useState({});
   const abortRef = useRef(null);
-  const endRef = useRef(null);
+  const listRef = useRef(null); // the scrolling message list
+  const scrolledRef = useRef(false);
 
   const { data, isLoading, error: loadError } = useQuery({
     queryKey: ['roleplay-session', sessionId],
@@ -80,7 +81,20 @@ export default function RoleplaySession() {
     setTurns(data.turns);
     setState(data.session);
   }, [data]);
-  useEffect(() => endRef.current?.scrollIntoView({ behavior: 'smooth' }), [turns]);
+  useEffect(() => {
+    // Scroll only the message list, never the page (matters on phones)
+    const el = listRef.current;
+    if (!el) return;
+    // First fill jumps (layout may still be settling); later messages glide
+    if (scrolledRef.current) {
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+      return;
+    }
+    scrolledRef.current = true;
+    el.scrollTop = el.scrollHeight;
+    // Web fonts can re-wrap the text after this; snap to the bottom again once they load
+    document.fonts?.ready.then(() => { el.scrollTop = el.scrollHeight; });
+  }, [turns]);
   useEffect(() => () => abortRef.current?.abort(), []);
 
   if (isLoading || !state) return loadError ? <Alert type="error" showIcon message={errorMessage(loadError)} /> : <Spin />;
@@ -182,7 +196,7 @@ export default function RoleplaySession() {
         </Col>
         <Col xs={24} lg={16}>
           <Card
-            title={<Space><PhoneOutlined />Call with {persona.name}</Space>}
+            title={<Space><PhoneOutlined />{`Call with ${persona.name}`}</Space>}
             extra={active && (
               <Popconfirm title="End this call?" description="You cannot continue it afterwards." okText="End call" onConfirm={endCall} disabled={busy}>
                 <Button danger disabled={busy}>End call</Button>
@@ -190,7 +204,7 @@ export default function RoleplaySession() {
             )}
             styles={{ body: { display: 'flex', flexDirection: 'column', height: '62vh', padding: 0 } }}
           >
-            <div style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
+            <div ref={listRef} style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
               {turns.length === 0 && (
                 <Typography.Paragraph type="secondary" style={{ textAlign: 'center', marginTop: 24 }}>
                   You open the call. Introduce yourself and start finding out what {persona.name.split(' ')[0]} needs.
@@ -198,7 +212,7 @@ export default function RoleplaySession() {
               )}
               {turns.map((t, i) => (
                 <div key={t.id || `p${i}`} style={{ display: 'flex', justifyContent: t.speaker === 'learner' ? 'flex-end' : 'flex-start', marginBottom: 12 }}>
-                  <div style={{ maxWidth: '82%', padding: '8px 12px', borderRadius: 10, background: t.speaker === 'learner' ? '#e8f0fe' : '#f6f6f6' }}>
+                  <div style={{ maxWidth: '82%', padding: '8px 12px', borderRadius: 14, background: t.speaker === 'learner' ? '#F1EEFF' : '#F5F5F9' }}>
                     <Typography.Text type="secondary" style={{ fontSize: 12 }}>{t.speaker === 'learner' ? 'You' : persona.name}</Typography.Text>
                     <div style={{ whiteSpace: 'pre-wrap' }}>
                       {t.content || <Typography.Text type="secondary">…</Typography.Text>}
@@ -212,7 +226,6 @@ export default function RoleplaySession() {
                   </div>
                 </div>
               ))}
-              <div ref={endRef} />
             </div>
             <div style={{ borderTop: '1px solid #f0f0f0', padding: 12 }}>
               {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 8 }} closable onClose={() => setError(null)} />}
