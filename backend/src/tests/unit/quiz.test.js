@@ -1,7 +1,29 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validateQuestions, questionsPerLesson } from '../../services/quiz/questionPool.service.js';
+import { validateQuestions, questionsPerLesson, lessonPoolStep, minQuestions } from '../../services/quiz/questionPool.service.js';
 import { drawQuestions, gradeAttempt } from '../../services/quiz/quiz.service.js';
+
+test('lessonPoolStep: writes once, re-checks unverified, never rewrites because of flags', () => {
+  const p = { perLesson: 10 };
+  assert.equal(minQuestions(10), 6);
+  assert.equal(minQuestions(14), 9);
+  assert.equal(lessonPoolStep({}, p), 'write');
+  assert.equal(lessonPoolStep({ checked: 10 }, p), 'skip');
+  // a near-duplicate, a failed answer check or a retirement must not trigger a rewrite of the set
+  assert.equal(lessonPoolStep({ checked: 8, flagged: 2 }, p), 'skip');
+  assert.equal(lessonPoolStep({ checked: 2, flagged: 8 }, p), 'skip');
+  assert.equal(lessonPoolStep({ checked: 3, retired: 7 }, p), 'skip');
+  assert.equal(lessonPoolStep({ verified: 10 }, p), 'skip');
+  // a short set left by a failed write (3 Dec: 1 question of 10–14) is written again
+  assert.equal(lessonPoolStep({ checked: 1 }, p), 'write');
+  assert.equal(lessonPoolStep({ checked: 1 }, { perLesson: 14 }), 'write');
+  assert.equal(lessonPoolStep({ checked: 7, flagged: 1 }, { perLesson: 14 }), 'write');
+  assert.equal(lessonPoolStep({ checked: 9 }, { perLesson: 14 }), 'skip');
+  // stopped between write and check, or sent back by a lesson revision
+  assert.equal(lessonPoolStep({ unverified: 10 }, p), 'check');
+  assert.equal(lessonPoolStep({ checked: 4, unverified: 6 }, p), 'check');
+  assert.equal(lessonPoolStep({ checked: 10, flagged: 2 }, { ...p, force: true }), 'write');
+});
 
 const good = {
   concept_id: 'M01-C1', type: 'mcq', difficulty: 'easy', stem: 'Which states does the agent record?',

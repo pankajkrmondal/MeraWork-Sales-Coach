@@ -2,8 +2,9 @@
 // writes 8–10 questions per lesson (about 40 per module), Tier 1 checks each
 // answer against its lesson, and near-duplicates are flagged. Questions stay
 // "checked" or "flagged" until a SuperAdmin approves the pool in Admin → Course.
-// Lessons that already have their share of checked or verified questions are
-// skipped, so a run stopped by the daily cap resumes where it left off.
+// Lessons that already have questions are skipped (flagged ones included, so a
+// rerun never replaces a reviewer's work); unverified ones are only re-checked.
+// So a run stopped by the daily cap resumes where it left off.
 // Usage: npm run build:questions [-- --module 3] [-- --dry-run] [-- --force]
 import prisma, { connectDatabase, disconnectDatabase } from '../src/config/database.js';
 import { buildModulePool, poolCounts, questionsPerLesson } from '../src/services/quiz/questionPool.service.js';
@@ -56,9 +57,10 @@ try {
       const r = await buildModulePool({
         moduleId: m.id,
         force,
-        onLesson: ({ lesson, skipped, written, dropped, checked, flagged, cost }) => {
+        onLesson: ({ step, skipped, written, dropped, checked, flagged, cost }) => {
           if (skipped) return console.log('   lesson already has its questions: skipped');
-          console.log(`   ${written} written${dropped ? ` (${dropped} dropped)` : ''}: ${checked} checked, ${flagged} flagged ($${cost.toFixed(4)})`);
+          const what = step === 'check' ? 'unverified questions re-checked' : `${written} written${dropped ? ` (${dropped} dropped)` : ''}`;
+          console.log(`   ${what}: ${checked} checked, ${flagged} flagged ($${cost.toFixed(4)})`);
         },
       });
       total += r.costUsd;
@@ -72,6 +74,10 @@ try {
         break;
       }
       process.exitCode = 1;
+      if (/can't reach database|connection pool|terminated|ECONNRESET/i.test(err.message)) {
+        console.log('\nConnection lost (database or AI provider). Run again when it is back; finished lessons are kept and skipped.');
+        break;
+      }
     }
   }
   console.log(`\nDone: $${total.toFixed(4)} spent.`);

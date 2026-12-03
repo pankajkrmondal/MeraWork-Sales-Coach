@@ -26,6 +26,8 @@ const BANNED_OPTIONS = /^(all|none|both|neither) of (the )?(above|these)\.?$/i;
 const EDITABLE = ['unverified', 'checked', 'flagged']; // regeneration replaces these; verified and retired stay
 
 export const questionsPerLesson = (lessonCount, target = TARGET_PER_MODULE) => Math.max(6, Math.ceil(target / Math.max(1, lessonCount)));
+/** Fewest usable questions a lesson's write must return; a shorter set is a failed write (3 Dec: Opus twice returned 1 of 10–14). */
+export const minQuestions = (perLesson) => Math.ceil(perLesson * 0.6);
 
 const questionHash = (q) => sha256(`${q.stem.trim().toLowerCase()}\n${q.correct_option_text.trim().toLowerCase()}`);
 
@@ -104,18 +106,37 @@ export async function writeLessonQuestions({ lessonId, count = null, userId = nu
   });
   const content = `<lesson title="${lesson.title}">\n${lesson.content_md}\n\nKey points:\n${(lesson.key_points || []).map((k) => `- ${k}`).join('\n')}\n</lesson>`;
 
-  const { data, model, costUsd, cached } = await callAI({
-    route: 'question_pool',
-    system,
-    messages: [{ role: 'user', content }],
-    schema: questionWriteSchema,
-    schemaName: 'questions',
-    promptVersion: prompt.version,
-    userId,
-    cacheKeyParts: regenerate ? { regeneration: Date.now() } : {},
-  });
-
-  const { kept, dropped } = validateQuestions(data.questions, { conceptIds: concepts.map((c) => c.id), allowedTags });
+  // One retry with the problem named when too few usable questions come back. The
+  // first attempt keeps its original cache key, so finished lessons stay free on a
+  // rerun; the short output stays cached under it and the retry has its own key.
+  const min = minQuestions(n);
+  const regeneration = regenerate ? Date.now() : null;
+  let costUsd = 0;
+  let result = null;
+  let kept = [];
+  let dropped = [];
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    const retryNote = attempt === 2
+      ? `\n\nYour previous answer had only ${kept.length} usable question(s) of the ${n} asked${dropped.length ? ` (dropped: ${[...new Set(dropped.map((d) => d.reason))].join('; ')})` : ''}. Write all ${n} questions.`
+      : '';
+    result = await callAI({
+      route: 'question_pool',
+      system,
+      messages: [{ role: 'user', content: content + retryNote }],
+      schema: questionWriteSchema,
+      schemaName: 'questions',
+      promptVersion: prompt.version,
+      userId,
+      cacheKeyParts: { ...(regeneration ? { regeneration } : {}), ...(attempt > 1 ? { attempt } : {}) },
+    });
+    costUsd += result.costUsd;
+    ({ kept, dropped } = validateQuestions(result.data.questions, { conceptIds: concepts.map((c) => c.id), allowedTags }));
+    if (kept.length >= min) break;
+    logger.warn('Question write too short', { lessonId, attempt, returned: result.data.questions.length, kept: kept.length, asked: n });
+  }
+  // Nothing is saved, so the lesson's existing questions stay as they were
+  if (kept.length < min) throw new AppError(`Only ${kept.length} usable questions of ${n} came back for this lesson, twice. Try again later.`, 502);
+  const { model, cached } = result;
   for (const d of dropped) logger.warn('Question dropped', { lessonId, reason: d.reason, stem: d.stem.slice(0, 120) });
 
   await prisma.$transaction(async (tx) => {
@@ -200,8 +221,24 @@ export async function flagModuleDuplicates(moduleId) {
 }
 
 /**
+ * What a pool build does with one lesson, from the counts of its questions by status.
+ *  - write: no questions yet, a short set left by a failed write, or `force`.
+ *  - check: some are unverified (a run stopped between writing and checking, or a
+ *    lesson revision sent them back): check those only.
+ *  - skip:  already written and checked. Flagged and retired questions count as
+ *    written, so a rerun never replaces a set (and a reviewer's edits) because
+ *    some were flagged or retired.
+ */
+export function lessonPoolStep(counts = {}, { force = false, perLesson = TARGET_PER_MODULE } = {}) {
+  if (force) return 'write';
+  if ((counts.unverified || 0) > 0) return 'check';
+  const written = (counts.checked || 0) + (counts.verified || 0) + (counts.flagged || 0) + (counts.retired || 0);
+  return written >= minQuestions(perLesson) ? 'skip' : 'write';
+}
+
+/**
  * Builds a module's pool: write and check questions for each approved lesson
- * that has fewer than its share, then flag near-duplicates.
+ * that has none yet, check any left unverified, then flag near-duplicates.
  */
 export async function buildModulePool({ moduleId, userId = null, force = false, onLesson } = {}) {
   const module = await prisma.modules.findUniqueOrThrow({
@@ -212,15 +249,19 @@ export async function buildModulePool({ moduleId, userId = null, force = false, 
   const perLesson = questionsPerLesson(module.lessons.length);
   let costUsd = 0;
   for (const l of module.lessons) {
-    const have = await prisma.questions.count({ where: { lesson_id: l.id, status: { in: ['checked', 'verified'] } } });
-    if (have >= perLesson && !force) {
+    const grouped = await prisma.questions.groupBy({ by: ['status'], where: { lesson_id: l.id }, _count: { _all: true } });
+    const counts = Object.fromEntries(grouped.map((g) => [g.status, g._count._all]));
+    const step = lessonPoolStep(counts, { force, perLesson });
+    if (step === 'skip') {
       onLesson?.({ lesson: l, skipped: true });
       continue;
     }
-    const w = await writeLessonQuestions({ lessonId: l.id, count: perLesson, userId, regenerate: force });
+    const w = step === 'write'
+      ? await writeLessonQuestions({ lessonId: l.id, count: perLesson, userId, regenerate: force })
+      : { written: 0, dropped: [], costUsd: 0 };
     const v = await verifyLessonQuestions({ lessonId: l.id, userId });
     costUsd += w.costUsd + v.costUsd;
-    onLesson?.({ lesson: l, written: w.written, dropped: w.dropped.length, checked: v.checked, flagged: v.flagged, cost: w.costUsd + v.costUsd });
+    onLesson?.({ lesson: l, step, written: w.written, dropped: w.dropped.length, checked: v.checked, flagged: v.flagged, cost: w.costUsd + v.costUsd });
   }
   const dup = await flagModuleDuplicates(moduleId);
   return { costUsd, duplicatesFlagged: dup.flagged };
