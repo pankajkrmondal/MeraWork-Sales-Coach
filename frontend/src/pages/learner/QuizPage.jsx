@@ -116,7 +116,7 @@ function ResultView({ result, onBack }) {
       )}
       <Divider orientation="left">Review your answers</Divider>
       {result.results.map((r, i) => (
-        <Card key={r.question_id} size="small" style={{ borderColor: r.correct ? '#b7eb8f' : '#ffccc7' }}>
+        <Card key={r.question_id} size="small" style={{ borderColor: r.correct ? '#BFE8CF' : '#F7C6C8', background: r.correct ? '#FAFEFB' : '#FFFBFB' }}>
           <Typography.Paragraph strong>
             {r.correct ? <CheckCircleTwoTone twoToneColor="#52c41a" /> : <CloseCircleTwoTone twoToneColor="#ff4d4f" />} {i + 1}. {r.stem}
           </Typography.Paragraph>

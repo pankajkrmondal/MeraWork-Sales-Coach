@@ -8,6 +8,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import dayjs from 'dayjs';
 import api, { errorMessage } from '../../services/api.js';
 import { BAND, DimensionRow, scoreColor } from '../../components/Scorecard.jsx';
+import { PageHeader } from '../../components/ui.jsx';
 
 /** Downloads a certificate PDF with the login token (a plain link would not send it). */
 export async function downloadCertificate(cert, message) {
@@ -48,9 +49,14 @@ export default function ReadinessPage() {
   return (
     <>
       <Breadcrumb style={{ marginBottom: 12 }} items={[{ title: <Link to="/learn">Learn</Link> }, { title: data.program.name }, { title: 'Readiness' }]} />
-      <Typography.Title level={3}>Your sales readiness</Typography.Title>
+      <PageHeader
+        eyebrow={data.program.name}
+        title="Your sales"
+        accent="readiness"
+        subtitle="Six skills, scored from your roleplay calls. Pass certification to earn your certificate."
+      />
 
-      <Card style={{ marginBottom: 16 }}>
+      <Card style={{ marginBottom: 24 }}>
         <Steps
           current={step}
           responsive
@@ -78,7 +84,7 @@ export default function ReadinessPage() {
             </Button>,
             <Button key="verify" onClick={() => window.open(`/verify/${encodeURIComponent(cert.code)}`, '_blank')}>Open verification page</Button>,
           ]}
-          style={{ background: '#fffdf5', border: '1px solid #f0e6c8', borderRadius: 8, marginBottom: 16 }}
+          style={{ background: 'linear-gradient(135deg,#fffdf5,#fff7e6)', border: '1px solid #f0e6c8', borderRadius: 20, marginBottom: 24 }}
         />
       )}
 

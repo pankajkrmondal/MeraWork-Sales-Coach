@@ -13,7 +13,7 @@ const OBJECTION_STATUS = {
   not_raised: { color: 'default', text: 'not raised' },
 };
 
-export const scoreColor = (score, passMark = 80) => (score >= passMark ? '#52c41a' : score >= passMark - 20 ? '#faad14' : '#ff4d4f');
+export const scoreColor = (score, passMark = 80) => (score >= passMark ? '#22A05C' : score >= passMark - 20 ? '#E8A317' : '#E5484D');
 
 /** One dimension: bar, score, evidence quote and reason. */
 export function DimensionRow({ d, passMark = 80, showRuns = false }) {
@@ -82,12 +82,12 @@ export default function Scorecard({ evaluation, scorable = true, reason, onRetry
       <Row gutter={16}>
         <Col xs={24} md={12}>
           <Card size="small" title="What went well" style={{ marginBottom: 16 }}>
-            <List size="small" dataSource={fb.strengths || []} renderItem={(s) => <List.Item><Space align="start"><CheckCircleFilled style={{ color: '#52c41a' }} />{s}</Space></List.Item>} />
+            <List size="small" dataSource={fb.strengths || []} renderItem={(s) => <List.Item><Space align="start"><CheckCircleFilled style={{ color: '#22A05C' }} />{s}</Space></List.Item>} />
           </Card>
         </Col>
         <Col xs={24} md={12}>
           <Card size="small" title="What to improve" style={{ marginBottom: 16 }}>
-            <List size="small" dataSource={fb.improvements || []} renderItem={(s) => <List.Item><Space align="start"><ExclamationCircleFilled style={{ color: '#faad14' }} />{s}</Space></List.Item>} />
+            <List size="small" dataSource={fb.improvements || []} renderItem={(s) => <List.Item><Space align="start"><ExclamationCircleFilled style={{ color: '#E8A317' }} />{s}</Space></List.Item>} />
           </Card>
         </Col>
       </Row>

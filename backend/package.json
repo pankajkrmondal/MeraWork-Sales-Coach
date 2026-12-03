@@ -20,6 +20,7 @@
     "db:push:staging": "cross-env NODE_ENV=staging node scripts/run-prisma.mjs db push",
     "db:push:prod": "cross-env NODE_ENV=production node scripts/run-prisma.mjs db push",
     "db:seed": "node prisma/seed.js",
+    "user:superadmin": "node scripts/create-superadmin.mjs",
     "db:seed:staging": "cross-env NODE_ENV=staging node prisma/seed.js",
     "db:seed:prod": "cross-env NODE_ENV=production node prisma/seed.js",
     "prisma:generate": "prisma generate",

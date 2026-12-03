@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { Alert, Button, Card, Form, Input, Result, Select, Spin, Steps, Typography } from 'antd';
+import { Alert, Button, Form, Input, Result, Select, Spin, Steps, Typography } from 'antd';
+import { AuthShell } from '../components/ui.jsx';
+import { AUTH_FEATURES } from './LoginPage.jsx';
 import { useQuery } from '@tanstack/react-query';
 import api, { errorMessage } from '../services/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -103,18 +105,22 @@ export default function SignupPage() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: '#f5f7fb', padding: 16 }}>
-      <Card style={{ width: '100%', maxWidth: 440 }}>
-        <Typography.Title level={3} style={{ marginTop: 0 }}>{APP_NAME}</Typography.Title>
-        {status?.enabled && status.products.length > 0 && (
-          <Steps size="small" current={step} style={{ marginBottom: 16 }} items={[{ title: 'Details' }, { title: 'Verify email' }, { title: 'Approval' }]} />
-        )}
-        {error && <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />}
-        {body}
-        <Typography.Paragraph style={{ marginTop: 16, marginBottom: 0, textAlign: 'center' }}>
-          Already have an account? <Link to="/login">Log in</Link>
-        </Typography.Paragraph>
-      </Card>
-    </div>
+    <AuthShell
+      title="Start selling with"
+      accent="confidence"
+      lead={`Create your ${APP_NAME} account. An administrator approves new accounts before training opens.`}
+      features={AUTH_FEATURES}
+    >
+      <h2>Create your account</h2>
+      <p className="sub">Three quick steps and you are in.</p>
+      {status?.enabled && status.products.length > 0 && (
+        <Steps size="small" current={step} style={{ marginBottom: 24 }} items={[{ title: 'Details' }, { title: 'Verify email' }, { title: 'Approval' }]} />
+      )}
+      {error && <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />}
+      {body}
+      <Typography.Paragraph type="secondary" style={{ marginTop: 24, marginBottom: 0, textAlign: 'center' }}>
+        Already have an account? <Link to="/login" style={{ fontWeight: 600 }}>Log in</Link>
+      </Typography.Paragraph>
+    </AuthShell>
   );
 }

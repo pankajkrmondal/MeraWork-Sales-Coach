@@ -37,7 +37,8 @@ export default function AssistantDrawer({ open, onClose, programId, moduleId = n
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const abortRef = useRef(null);
-  const endRef = useRef(null);
+  const listRef = useRef(null); // the scrolling message list
+  const scrolledRef = useRef(false);
 
   const { data: status } = useQuery({
     queryKey: ['assistant-status'],
@@ -51,7 +52,20 @@ export default function AssistantDrawer({ open, onClose, programId, moduleId = n
     setThreadId(null);
     setError(null);
   }, [moduleId]);
-  useEffect(() => endRef.current?.scrollIntoView({ behavior: 'smooth' }), [messages]);
+  useEffect(() => {
+    // Scroll only the message list, never the page (matters on phones)
+    const el = listRef.current;
+    if (!el) return;
+    // First fill jumps (layout may still be settling); later messages glide
+    if (scrolledRef.current) {
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+      return;
+    }
+    scrolledRef.current = true;
+    el.scrollTop = el.scrollHeight;
+    // Web fonts can re-wrap the text after this; snap to the bottom again once they load
+    document.fonts?.ready.then(() => { el.scrollTop = el.scrollHeight; });
+  }, [messages]);
   useEffect(() => () => abortRef.current?.abort(), []);
 
   async function ask() {
@@ -111,7 +125,7 @@ export default function AssistantDrawer({ open, onClose, programId, moduleId = n
       extra={status && <Typography.Text type="secondary">{status.used}/{status.limit} today</Typography.Text>}
       styles={{ body: { display: 'flex', flexDirection: 'column', padding: 0 } }}
     >
-      <div style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
+      <div ref={listRef} style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
         {messages.length === 0 && (
           <Empty
             image={Empty.PRESENTED_IMAGE_SIMPLE}
@@ -129,7 +143,7 @@ export default function AssistantDrawer({ open, onClose, programId, moduleId = n
                 maxWidth: '88%',
                 padding: '8px 12px',
                 borderRadius: 10,
-                background: m.role === 'user' ? '#e8f0fe' : '#f6f6f6',
+                background: m.role === 'user' ? '#F1EEFF' : '#F5F5F9',
               }}
             >
               {m.role === 'user' ? (
@@ -149,7 +163,6 @@ export default function AssistantDrawer({ open, onClose, programId, moduleId = n
             </div>
           </div>
         ))}
-        <div ref={endRef} />
       </div>
       <div style={{ borderTop: '1px solid #f0f0f0', padding: 12 }}>
         {error && <Alert type="error" showIcon message={error} style={{ marginBottom: 8 }} closable onClose={() => setError(null)} />}

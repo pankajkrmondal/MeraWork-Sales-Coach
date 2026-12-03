@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import {
   Alert, App, Button, Card, Col, Drawer, Empty, Progress, Row, Select, Space, Spin, Statistic, Table, Tag, Tooltip, Typography,
 } from 'antd';
-import { DownloadOutlined } from '@ant-design/icons';
+import { DownloadOutlined, ReadOutlined, RiseOutlined, SafetyCertificateOutlined, TeamOutlined } from '@ant-design/icons';
+import { PageHeader, StatTile } from '../../components/ui.jsx';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
@@ -107,8 +108,8 @@ export default function TeamReadiness() {
 
   const passMark = data?.passMark || 80;
   const columns = [
-    { title: 'Learner', dataIndex: 'user', fixed: 'left', render: (u) => <div><b>{u.name}</b><br /><Typography.Text type="secondary" style={{ fontSize: 12 }}>{u.email}</Typography.Text></div>, sorter: (a, b) => a.user.name.localeCompare(b.user.name) },
-    { title: 'Modules', render: (_, r) => <Tooltip title={`${r.modulesComplete} of ${r.modules}`}><Progress percent={r.modules ? Math.round((r.modulesComplete / r.modules) * 100) : 0} size="small" style={{ width: 90 }} /></Tooltip>, sorter: (a, b) => a.modulesComplete - b.modulesComplete },
+    { title: 'Learner', dataIndex: 'user', fixed: 'left', width: 200, render: (u) => <div style={{ maxWidth: 200 }}><b>{u.name}</b><br /><Typography.Text type="secondary" ellipsis={{ tooltip: u.email }} style={{ fontSize: 12, maxWidth: 190 }}>{u.email}</Typography.Text></div>, sorter: (a, b) => a.user.name.localeCompare(b.user.name) },
+    { title: 'Modules', width: 150, render: (_, r) => <Tooltip title={`${r.modulesComplete} of ${r.modules}`}><Progress percent={r.modules ? Math.round((r.modulesComplete / r.modules) * 100) : 0} size="small" style={{ width: 90 }} /></Tooltip>, sorter: (a, b) => a.modulesComplete - b.modulesComplete },
     { title: 'Quiz avg', dataIndex: 'quizAverage', render: (v) => (v === null ? '–' : `${v}%`) },
     { title: 'Calls', render: (_, r) => <Tooltip title="practice / certification">{r.practiceCalls} / {r.certificationCalls}</Tooltip> },
     ...(data?.dimensions || []).map((d) => ({
@@ -119,6 +120,7 @@ export default function TeamReadiness() {
     })),
     {
       title: 'Readiness',
+      width: 130,
       render: (_, r) => (r.readiness.overall === null ? '–' : (
         <Space direction="vertical" size={0}>
           <Typography.Text strong>{r.readiness.overall}%</Typography.Text>
@@ -130,6 +132,7 @@ export default function TeamReadiness() {
     },
     {
       title: 'Certificate',
+      width: 130,
       render: (_, r) => (r.certificate
         ? <Tooltip title={r.certificate.code}><Tag color="green">{dayjs(r.certificate.issued_at).format('DD MMM')}{r.certificate.is_pilot ? ' · pilot' : ''}</Tag></Tooltip>
         : <Tag>not yet</Tag>),
@@ -138,23 +141,26 @@ export default function TeamReadiness() {
 
   return (
     <>
-      <Space style={{ marginBottom: 16, width: '100%', justifyContent: 'space-between' }} wrap>
-        <Typography.Title level={3} style={{ margin: 0 }}>Team readiness</Typography.Title>
-        {programs?.length > 1 && (
-          <Select value={programId} onChange={setProgramId} style={{ minWidth: 260 }} options={programs.map((p) => ({ value: p.id, label: p.name }))} />
+      <PageHeader
+        eyebrow="Manager view"
+        title="Team"
+        accent="readiness"
+        subtitle="Progress, six-skill scores and certification for everyone on your team. Click a learner to see their calls."
+        extra={programs?.length > 1 && (
+          <Select size="large" value={programId} onChange={setProgramId} style={{ minWidth: 260 }} options={programs.map((p) => ({ value: p.id, label: p.name }))} />
         )}
-      </Space>
+      />
       {error && <Alert type="error" showIcon message={errorMessage(error)} />}
       {isLoading && <Spin />}
       {data && (
         <>
-          <Row gutter={16} style={{ marginBottom: 16 }}>
-            <Col xs={12} md={6}><Card><Statistic title="Learners" value={data.summary.learners} /></Card></Col>
-            <Col xs={12} md={6}><Card><Statistic title="Course complete" value={data.summary.courseComplete} /></Card></Col>
-            <Col xs={12} md={6}><Card><Statistic title="Sales ready (≥ 80%)" value={data.summary.ready} /></Card></Col>
-            <Col xs={12} md={6}><Card><Statistic title="Certified" value={data.summary.certified} /></Card></Col>
+          <Row gutter={[16, 16]} style={{ marginBottom: 24 }}>
+            <Col xs={12} lg={6}><StatTile icon={<TeamOutlined />} color="violet" value={data.summary.learners} label="Learners" /></Col>
+            <Col xs={12} lg={6}><StatTile icon={<ReadOutlined />} color="blue" value={data.summary.courseComplete} label="Course complete" /></Col>
+            <Col xs={12} lg={6}><StatTile icon={<RiseOutlined />} color="cyan" value={data.summary.ready} label={`Sales ready (≥ ${passMark}%)`} /></Col>
+            <Col xs={12} lg={6}><StatTile icon={<SafetyCertificateOutlined />} color="green" value={data.summary.certified} label="Certified" /></Col>
           </Row>
-          <Card title="Average by skill (skill gaps)" style={{ marginBottom: 16 }}>
+          <Card title="Average by skill (skill gaps)" style={{ marginBottom: 24 }}>
             <Row gutter={[16, 8]}>
               {data.averages.map((a) => (
                 <Col xs={24} md={12} lg={8} key={a.key}>
@@ -162,7 +168,7 @@ export default function TeamReadiness() {
                     <Typography.Text>{a.name}</Typography.Text>
                     <Typography.Text strong>{a.average === null ? '–' : a.average}</Typography.Text>
                   </Space>
-                  <Progress percent={a.average || 0} showInfo={false} size="small" strokeColor={a.average === null ? '#d9d9d9' : scoreColor(a.average, passMark)} />
+                  <Progress percent={a.average || 0} showInfo={false} size="small" strokeColor={a.average === null ? '#E3E0EF' : scoreColor(a.average, passMark)} />
                 </Col>
               ))}
             </Row>
@@ -174,7 +180,7 @@ export default function TeamReadiness() {
               rowKey={(r) => r.user.id}
               dataSource={data.rows}
               columns={columns}
-              scroll={{ x: 1100 }}
+              scroll={{ x: 1300 }}
               pagination={{ pageSize: 25, hideOnSinglePage: true }}
               locale={{ emptyText: 'No learners are enrolled in this program yet.' }}
               onRow={(r) => ({ onClick: () => setLearnerId(r.user.id), style: { cursor: 'pointer' } })}
