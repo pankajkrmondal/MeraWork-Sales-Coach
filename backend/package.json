@@ -9,6 +9,7 @@
     "start:staging": "cross-env NODE_ENV=staging node src/server.js",
     "start:prod": "cross-env NODE_ENV=production node src/server.js",
     "dev": "nodemon src/server.js",
+    "dev:worker": "nodemon src/workers/index.js",
     "worker": "node src/workers/index.js",
     "worker:staging": "cross-env NODE_ENV=staging node src/workers/index.js",
     "worker:prod": "cross-env NODE_ENV=production node src/workers/index.js",

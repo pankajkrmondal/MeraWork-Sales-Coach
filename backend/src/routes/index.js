@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { z } from 'zod';
 import prisma from '../config/database.js';
 import config from '../config/index.js';
+import { pingRedis, withRedisTimeout } from '../config/redis.js';
+import { countWorkers } from '../queues/index.js';
 import { authenticate, requireActive, requireRole } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
 import { assistantLimiter, certificateLookupLimiter, loginLimiter, roleplayLimiter, signupLimiter, verifyLimiter } from '../middleware/rateLimits.js';
@@ -20,14 +22,22 @@ import { verifyCertificate } from '../controllers/verify.controller.js';
 const router = Router();
 
 // ── Health ────────────────────────────────────────────────────────────
+// "ok" only when the database, Redis and at least one worker are up. HTTP 503 only
+// when the database is down (nothing works then); without Redis or a worker, pages
+// still load but background jobs do not run, so that is "degraded" with HTTP 200.
 router.get('/health', async (req, res) => {
-  let database = 'ok';
+  const database = await prisma.$queryRaw`SELECT 1`.then(() => 'ok', () => 'error');
+  let redis = 'error';
+  let workers = null;
   try {
-    await prisma.$queryRaw`SELECT 1`;
+    await pingRedis();
+    redis = 'ok';
+    workers = await withRedisTimeout(countWorkers());
   } catch {
-    database = 'error';
+    // reported as redis: 'error' or workers: null
   }
-  res.status(database === 'ok' ? 200 : 503).json({ status: database === 'ok' ? 'ok' : 'degraded', database, env: config.env });
+  const healthy = database === 'ok' && redis === 'ok' && workers > 0;
+  res.status(database === 'ok' ? 200 : 503).json({ status: healthy ? 'ok' : 'degraded', database, redis, workers, env: config.env });
 });
 
 // ── Auth ──────────────────────────────────────────────────────────────

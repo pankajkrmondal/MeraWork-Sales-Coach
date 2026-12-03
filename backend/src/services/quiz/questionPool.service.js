@@ -106,23 +106,32 @@ export async function writeLessonQuestions({ lessonId, count = null, userId = nu
   });
   const content = `<lesson title="${lesson.title}">\n${lesson.content_md}\n\nKey points:\n${(lesson.key_points || []).map((k) => `- ${k}`).join('\n')}\n</lesson>`;
 
-  // One retry with the problem named when too few usable questions come back. The
-  // first attempt keeps its original cache key, so finished lessons stay free on a
-  // rerun; the short output stays cached under it and the retry has its own key.
+  // Opus sometimes closes the array after one well-formed question (3 Dec: 5 of ~50
+  // calls; repeating the same request gave the same single question). So a short
+  // answer is kept and the missing questions are asked for, listing those already
+  // written, up to two more times. The first attempt keeps its original cache key,
+  // so finished lessons stay free on a rerun.
   const min = minQuestions(n);
   const regeneration = regenerate ? Date.now() : null;
+  const rules = { conceptIds: concepts.map((c) => c.id), allowedTags };
   let costUsd = 0;
   let result = null;
+  let raw = [];
   let kept = [];
   let dropped = [];
-  for (let attempt = 1; attempt <= 2; attempt += 1) {
-    const retryNote = attempt === 2
-      ? `\n\nYour previous answer had only ${kept.length} usable question(s) of the ${n} asked${dropped.length ? ` (dropped: ${[...new Set(dropped.map((d) => d.reason))].join('; ')})` : ''}. Write all ${n} questions.`
-      : '';
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    const missing = n - kept.length;
+    const followUp = attempt === 1 ? '' : [
+      '',
+      `These ${kept.length} questions are already written for this lesson:`,
+      ...kept.map((q) => `- ${q.stem}`),
+      '',
+      `Write ${missing} more questions from the same lesson, different from these, following every rule. Put all ${missing} in the \`questions\` array (your previous answer stopped after ${result.data.questions.length}).`,
+    ].join('\n');
     result = await callAI({
       route: 'question_pool',
       system,
-      messages: [{ role: 'user', content: content + retryNote }],
+      messages: [{ role: 'user', content: content + followUp }],
       schema: questionWriteSchema,
       schemaName: 'questions',
       promptVersion: prompt.version,
@@ -130,12 +139,14 @@ export async function writeLessonQuestions({ lessonId, count = null, userId = nu
       cacheKeyParts: { ...(regeneration ? { regeneration } : {}), ...(attempt > 1 ? { attempt } : {}) },
     });
     costUsd += result.costUsd;
-    ({ kept, dropped } = validateQuestions(result.data.questions, { conceptIds: concepts.map((c) => c.id), allowedTags }));
+    raw = [...raw, ...result.data.questions];
+    ({ kept, dropped } = validateQuestions(raw, rules)); // also drops repeats across attempts
     if (kept.length >= min) break;
     logger.warn('Question write too short', { lessonId, attempt, returned: result.data.questions.length, kept: kept.length, asked: n });
   }
+  kept = kept.slice(0, n);
   // Nothing is saved, so the lesson's existing questions stay as they were
-  if (kept.length < min) throw new AppError(`Only ${kept.length} usable questions of ${n} came back for this lesson, twice. Try again later.`, 502);
+  if (kept.length < min) throw new AppError(`Only ${kept.length} usable questions of ${n} came back for this lesson after 3 tries. Try again later.`, 502, 'QUESTIONS_SHORT');
   const { model, cached } = result;
   for (const d of dropped) logger.warn('Question dropped', { lessonId, reason: d.reason, stem: d.stem.slice(0, 120) });
 
@@ -248,6 +259,7 @@ export async function buildModulePool({ moduleId, userId = null, force = false, 
   if (!module.lessons.length) throw new AppError('This module has no approved lessons.', 409);
   const perLesson = questionsPerLesson(module.lessons.length);
   let costUsd = 0;
+  let failedLessons = 0;
   for (const l of module.lessons) {
     const grouped = await prisma.questions.groupBy({ by: ['status'], where: { lesson_id: l.id }, _count: { _all: true } });
     const counts = Object.fromEntries(grouped.map((g) => [g.status, g._count._all]));
@@ -256,15 +268,25 @@ export async function buildModulePool({ moduleId, userId = null, force = false, 
       onLesson?.({ lesson: l, skipped: true });
       continue;
     }
-    const w = step === 'write'
-      ? await writeLessonQuestions({ lessonId: l.id, count: perLesson, userId, regenerate: force })
-      : { written: 0, dropped: [], costUsd: 0 };
+    let w = { written: 0, dropped: [], costUsd: 0 };
+    if (step === 'write') {
+      try {
+        w = await writeLessonQuestions({ lessonId: l.id, count: perLesson, userId, regenerate: force });
+      } catch (err) {
+        // A lesson that keeps coming back short does not stop the rest of the module;
+        // the cap, the queue and lost connections still do
+        if (err.code !== 'QUESTIONS_SHORT') throw err;
+        failedLessons += 1;
+        onLesson?.({ lesson: l, step, error: err.message });
+        continue;
+      }
+    }
     const v = await verifyLessonQuestions({ lessonId: l.id, userId });
     costUsd += w.costUsd + v.costUsd;
     onLesson?.({ lesson: l, step, written: w.written, dropped: w.dropped.length, checked: v.checked, flagged: v.flagged, cost: w.costUsd + v.costUsd });
   }
   const dup = await flagModuleDuplicates(moduleId);
-  return { costUsd, duplicatesFlagged: dup.flagged };
+  return { costUsd, duplicatesFlagged: dup.flagged, failedLessons };
 }
 
 /** SuperAdmin approves a module's pool: every checked question goes live. */

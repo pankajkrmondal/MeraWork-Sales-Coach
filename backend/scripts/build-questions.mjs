@@ -57,13 +57,15 @@ try {
       const r = await buildModulePool({
         moduleId: m.id,
         force,
-        onLesson: ({ step, skipped, written, dropped, checked, flagged, cost }) => {
+        onLesson: ({ step, skipped, error, written, dropped, checked, flagged, cost }) => {
           if (skipped) return console.log('   lesson already has its questions: skipped');
+          if (error) return console.log(`   ❌ ${error}`);
           const what = step === 'check' ? 'unverified questions re-checked' : `${written} written${dropped ? ` (${dropped} dropped)` : ''}`;
           console.log(`   ${what}: ${checked} checked, ${flagged} flagged ($${cost.toFixed(4)})`);
         },
       });
       total += r.costUsd;
+      if (r.failedLessons) process.exitCode = 1;
       const c = await poolCounts(m.id);
       console.log(`   pool: ${Object.entries(c).map(([k, v]) => `${k} ${v}`).join(', ')}${r.duplicatesFlagged ? `; ${r.duplicatesFlagged} near-duplicates flagged` : ''}`);
     } catch (err) {

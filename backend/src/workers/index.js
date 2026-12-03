@@ -6,7 +6,7 @@ import { Worker } from 'bullmq';
 import config from '../config/index.js';
 import logger from '../config/logger.js';
 import { connectDatabase, disconnectDatabase } from '../config/database.js';
-import { createRedisConnection } from '../config/redis.js';
+import { createRedisConnection, disconnectRedis, logRedisStatus } from '../config/redis.js';
 import { QUEUES } from '../queues/index.js';
 import { syncWebsiteSources } from '../services/sync/websiteSync.service.js';
 import { indexSource } from '../services/ingestion/indexSource.service.js';
@@ -17,6 +17,8 @@ import { rewriteRevisionWithAI } from '../services/course/lessonRevision.service
 import { buildModulePool } from '../services/quiz/questionPool.service.js';
 
 await connectDatabase();
+// BullMQ keeps reconnecting, so the worker picks up jobs as soon as Redis is back.
+await logRedisStatus('worker');
 
 /** Course generation jobs queued from Admin → Course (doc 09 phase 2). */
 async function runGenerateJob(job) {
@@ -68,6 +70,7 @@ logger.info(`🏭 Worker running: ${workers.map((w) => w.name).join(', ')}`);
 
 async function shutdown() {
   await Promise.all(workers.map((w) => w.close()));
+  await disconnectRedis().catch(() => {});
   await disconnectDatabase().catch(() => {});
   process.exit(0);
 }
