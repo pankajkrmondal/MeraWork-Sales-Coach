@@ -19,7 +19,9 @@
 import prisma from '../../config/database.js';
 import config from '../../config/index.js';
 import logger from '../../config/logger.js';
-import { ADMIN_ROLES, REVIEW_ROLES } from '../../config/roles.js';
+import { REVIEW_ROLES } from '../../config/roles.js';
+import { canAccessProduct } from '../users/policy.js';
+import { assertCanReviewLearner } from '../users/access.service.js';
 import { isScorable, startScoring } from '../scoring/evaluation.service.js';
 import { issueCertificateIfEligible } from '../scoring/certificate.service.js';
 import { InvalidOutputError, ProviderError } from '../../ai/errors.js';
@@ -31,8 +33,9 @@ import { loadProductData } from '../products/productData.js';
 import { buildPersona, PERSONA_DIMENSIONS } from './persona.service.js';
 import { buyerSystemPrompt, buyerTurn, toMessages } from './buyer.js';
 
-const isAdmin = (user) => ADMIN_ROLES.includes(user.role);
 const isReviewer = (user) => REVIEW_ROLES.includes(user.role);
+/** Admin of the session's product (G1: product managers only for their assigned products). */
+const isSessionAdmin = (user, session) => canAccessProduct(user, session.persona.program.product);
 const sessionMaxMs = () => config.limits.roleplaySessionHours * 3600 * 1000;
 
 /** After scoring: a learner's certification call may complete the certificate. */
@@ -101,7 +104,7 @@ function sessionSummary(s) {
 /** Everything the learner's Roleplay page needs. */
 export async function roleplayHub(user, programId) {
   const view = await programView(user, programId);
-  const admin = isAdmin(user);
+  const admin = view.isAdmin;
   const gates = roleplayGates({ totals: view.totals, settings: view.program.settings, admin });
   await expireOldSessions(user.id);
 
@@ -155,7 +158,7 @@ export async function roleplayHub(user, programId) {
 /** A learner builds (or reuses) a practice buyer from a segment combination. */
 export async function createPracticePersona(user, programId, spec) {
   const view = await programView(user, programId);
-  const gates = roleplayGates({ totals: view.totals, settings: view.program.settings, admin: isAdmin(user) });
+  const gates = roleplayGates({ totals: view.totals, settings: view.program.settings, admin: view.isAdmin });
   if (!gates.practiceOpen) throw new AppError('Practice opens when every module is complete.', 403);
   try {
     const { persona, reused } = await buildPersona({ programId, spec, kind: 'practice', userId: user.id });
@@ -173,7 +176,7 @@ export async function startSession(user, { personaId, mode }) {
   const persona = await prisma.personas.findFirst({ where: { id: personaId, organization_id: user.organization_id } });
   if (!persona || persona.status === 'retired') throw new AppError('Buyer not found.', 404);
   const view = await programView(user, persona.program_id); // enrolment check
-  const admin = isAdmin(user);
+  const admin = view.isAdmin;
   const gates = roleplayGates({ totals: view.totals, settings: view.program.settings, admin });
 
   if (!admin) {
@@ -207,8 +210,13 @@ async function loadSession(user, sessionId, { forWrite = false } = {}) {
       user: { select: { id: true, name: true } },
     },
   });
-  // Admins and sales managers may read any session of their organisation; only the owner may talk
+  // Reviewers may read sessions in their scope (G1: sales managers their teams, product
+  // managers their products, organisation admins everyone); only the owner may talk
   if (!session || (session.user_id !== user.id && (forWrite || !isReviewer(user)))) throw new AppError('Roleplay not found.', 404);
+  if (session.user_id !== user.id) {
+    await assertCanReviewLearner(user, { learnerId: session.user_id, learnerOrgId: session.persona.organization_id, productId: session.persona.program.product_id })
+      .catch(() => { throw new AppError('Roleplay not found.', 404); });
+  }
   return session;
 }
 
@@ -255,7 +263,7 @@ export async function sendTurn({ user, sessionId, text, onDelta, signal }) {
   const isLast = learnerTurns + 1 >= cap;
 
   const { persona } = session;
-  const facts = loadProductData(persona.program.product.slug, 'product', {});
+  const facts = loadProductData(persona.program.product, 'product', {});
   const { system, promptVersion } = buyerSystemPrompt({ program: persona.program, product: persona.program.product, persona, facts });
 
   const result = await buyerTurn({
@@ -340,7 +348,7 @@ export async function rescore(user, sessionId) {
   const scorable = isScorable(session);
   if (!scorable.ok) throw new AppError(scorable.reason, 409);
   const existing = await prisma.evaluations.findUnique({ where: { session_id: session.id } });
-  const force = isAdmin(user);
+  const force = isSessionAdmin(user, session);
   if (session.user_id !== user.id && !force) throw new AppError('Roleplay not found.', 404);
   if (existing?.status === 'done' && !force) throw new AppError('This call is already scored.', 409);
   const evaluation = await scoreInBackground(session.id, { force });
@@ -350,7 +358,9 @@ export async function rescore(user, sessionId) {
 export function evaluationView(e, { session, user }) {
   if (!e) return null;
   const reviewer = isReviewer(user) && session.user_id !== user.id;
-  const hideObjections = session.mode === 'certification' && !isReviewer(user);
+  // A learner's own certification call never shows the hidden objections, even when the
+  // learner is a sales manager; admin previews and other people's calls (reviewers) do
+  const hideObjections = session.mode === 'certification' && session.user_id === user.id && !session.is_preview;
   const feedback = { ...(e.feedback || {}) };
   if (hideObjections) delete feedback.objections;
   const passMark = Number(session.persona?.program?.settings?.overall_pass_mark) || 80;

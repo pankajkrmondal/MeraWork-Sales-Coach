@@ -8,6 +8,11 @@ import ContentReview from './ContentReview.jsx';
 import CourseReview from './CourseReview.jsx';
 import PersonaReview from './PersonaReview.jsx';
 import WebsiteUpdates, { CertificatesPanel } from './WebsiteUpdates.jsx';
+import { CompaniesPanel, TeamsPanel, UsersPanel } from './UserAdmin.jsx';
+import ProductsPanel from './ProductsPanel.jsx';
+import { AdminProductProvider, ProductPicker } from './AdminProduct.jsx';
+import { useAuth } from '../../context/AuthContext.jsx';
+import { ADMIN_ROLES, ORG_ADMIN_ROLES, ROLES } from '../../constants/roles.js';
 
 function usd(n) {
   return `$${Number(n || 0).toFixed(n < 1 ? 4 : 2)}`;
@@ -99,9 +104,11 @@ function PendingUsersPanel() {
     onError: (err) => message.error(errorMessage(err)),
   });
 
+  const { user } = useAuth();
   return (
     <>
-      <SignupSettings />
+      {/* The sign-up switch and product listing are platform settings: Super Admins only */}
+      {user.role === ROLES.SUPER_ADMIN && <SignupSettings />}
       <Table
         rowKey="id"
         loading={isLoading}
@@ -176,31 +183,38 @@ function SignupSettings() {
 }
 
 /**
- * SuperAdmin home: AI cost, sign-ups, content review (segment profiles and the
- * objection library), course and question pool, personas and roleplay
- * transcripts, daily website sync queue, certificates.
+ * Admin home. Tabs by role (G1):
+ *   Super Admin       everything, plus AI cost and Companies
+ *   Company Admin     users, teams, sign-up approvals, and all content of the company
+ *   Product Manager   content of the products assigned to them (the API scopes every call)
  */
+const TABS = [
+  { key: 'cost', label: 'AI cost', roles: [ROLES.SUPER_ADMIN], render: () => <CostPanel /> },
+  { key: 'people', label: 'Users', roles: ORG_ADMIN_ROLES, render: () => <UsersPanel /> },
+  { key: 'teams', label: 'Teams', roles: ORG_ADMIN_ROLES, render: () => <TeamsPanel /> },
+  { key: 'users', label: 'Sign-ups to approve', roles: ORG_ADMIN_ROLES, render: () => <PendingUsersPanel /> },
+  { key: 'companies', label: 'Companies', roles: [ROLES.SUPER_ADMIN], render: () => <CompaniesPanel /> },
+  { key: 'products', label: 'Products', roles: ADMIN_ROLES, render: () => <ProductsPanel /> },
+  { key: 'content', label: 'Content review', roles: ADMIN_ROLES, render: () => <ContentReview /> },
+  { key: 'course', label: 'Course', roles: ADMIN_ROLES, render: () => <CourseReview /> },
+  { key: 'personas', label: 'Personas', roles: ADMIN_ROLES, render: () => <PersonaReview /> },
+  { key: 'updates', label: 'Website updates', roles: ADMIN_ROLES, render: () => <WebsiteUpdates /> },
+  { key: 'certificates', label: 'Certificates', roles: ADMIN_ROLES, render: () => <CertificatesPanel /> },
+];
+
 export default function AdminHome() {
+  const { user } = useAuth();
+  const tabs = TABS.filter((t) => t.roles.includes(user.role));
+  const subtitle = user.role === ROLES.PRODUCT_MANAGER
+    ? 'Course content, buyer personas, website updates and certificates of the products assigned to you.'
+    : 'Users and teams, AI spend, sign-ups, course content, buyer personas, website updates and certificates in one place.';
   return (
-    <>
-      <PageHeader
-        eyebrow="Administration"
-        title="Control"
-        accent="centre"
-        subtitle="AI spend, sign-ups, course content, buyer personas, website updates and certificates in one place."
-      />
+    <AdminProductProvider>
+      <PageHeader eyebrow="Administration" title="Control" accent="centre" subtitle={subtitle} extra={<ProductPicker />} />
       <Tabs
         className="mw-tabs"
-        items={[
-          { key: 'cost', label: 'AI cost', children: <CostPanel /> },
-          { key: 'users', label: 'Sign-ups to approve', children: <PendingUsersPanel /> },
-          { key: 'content', label: 'Content review', children: <ContentReview /> },
-          { key: 'course', label: 'Course', children: <CourseReview /> },
-          { key: 'personas', label: 'Personas', children: <PersonaReview /> },
-          { key: 'updates', label: 'Website updates', children: <WebsiteUpdates /> },
-          { key: 'certificates', label: 'Certificates', children: <CertificatesPanel /> },
-        ]}
+        items={tabs.map((t) => ({ key: t.key, label: t.label, children: t.render() }))}
       />
-    </>
+    </AdminProductProvider>
   );
 }

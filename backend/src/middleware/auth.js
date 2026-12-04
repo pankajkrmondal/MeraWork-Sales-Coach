@@ -1,8 +1,12 @@
 import jwt from 'jsonwebtoken';
 import config from '../config/index.js';
 import prisma from '../config/database.js';
-import { USER_STATUS } from '../config/roles.js';
+import { normalizeRole, ROLES, USER_STATUS } from '../config/roles.js';
+import { assignedProductIds } from '../services/users/access.service.js';
 import AppError from '../utils/AppError.js';
+
+/** The only signed-in routes open while a user must still change their password. */
+const PASSWORD_CHANGE_PATHS = ['/auth/me', '/auth/change-password'];
 
 export function signToken(user) {
   return jwt.sign({ sub: user.id, role: user.role, org: user.organization_id }, config.jwt.secret, {
@@ -10,7 +14,11 @@ export function signToken(user) {
   });
 }
 
-/** Requires a valid Bearer token; loads the user so status and role are always current. */
+/**
+ * Requires a valid Bearer token; loads the user so status and role are always current.
+ * A disabled user, or any user of a disabled company, is refused. Product managers get
+ * `productIds` (their assigned products) for the product-scope checks.
+ */
 export async function authenticate(req, res, next) {
   try {
     const header = req.headers.authorization || '';
@@ -24,8 +32,20 @@ export async function authenticate(req, res, next) {
       throw new AppError('Your session has expired. Please log in again.', 401);
     }
 
-    const user = await prisma.users.findUnique({ where: { id: payload.sub } });
-    if (!user || user.status === USER_STATUS.DISABLED) throw new AppError('Account not available.', 401);
+    const user = await prisma.users.findUnique({
+      where: { id: payload.sub },
+      include: { organization: { select: { name: true, status: true } } },
+    });
+    if (!user || user.status === USER_STATUS.DISABLED || user.organization?.status === 'disabled') {
+      throw new AppError('Account not available.', 401);
+    }
+    user.role = normalizeRole(user.role);
+    // An admin-created account (or a reset password) must choose its own password before anything else
+    const path = req.originalUrl.split('?')[0];
+    if (user.must_change_password && !PASSWORD_CHANGE_PATHS.some((p) => path.endsWith(p))) {
+      throw new AppError('Please choose a new password first.', 403);
+    }
+    if (user.role === ROLES.PRODUCT_MANAGER) user.productIds = await assignedProductIds(user.id);
     req.user = user;
     next();
   } catch (err) {

@@ -20,7 +20,11 @@ export function startDailySyncJob() {
     config.sync.cron,
     async () => {
       try {
-        const products = await prisma.products.findMany({ where: { sitemap_url: { not: null } }, select: { id: true } });
+        // G2c: a website without a sitemap is crawled, so it is synced too
+        const products = await prisma.products.findMany({
+          where: { OR: [{ sitemap_url: { not: null } }, { website_url: { not: null } }] },
+          select: { id: true },
+        });
         const day = new Date().toISOString().slice(0, 10);
         for (const p of products) {
           // jobId per product per day: a double trigger never runs the sync twice

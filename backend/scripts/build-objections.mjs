@@ -4,12 +4,10 @@
 // SuperAdmin approves them. Re-runs of unchanged groups are free (input-hash cache).
 // Run `npm run ingest:website` and `npm run build:segments` first.
 // Usage: npm run build:objections [-- --product merawork] [-- --only trust]
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import prisma, { connectDatabase, disconnectDatabase } from '../src/config/database.js';
 import { buildObjectionGroup } from '../src/services/objections/objectionLibrary.service.js';
-import { SEGMENT_DIMENSIONS } from '../src/services/segments/segmentRegistry.js';
+import { objectionGroupsFor } from '../src/services/products/onboarding.service.js';
+import { loadProductData } from '../src/services/products/productData.js';
 import { assertBalanceAboveFloor, runPool } from '../src/utils/bulkJob.js';
 
 const args = process.argv.slice(2);
@@ -20,25 +18,16 @@ const arg = (name, fallback) => {
 const slug = arg('product', 'merawork');
 const only = arg('only', null);
 
-const dataDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../prisma/data');
-const config = JSON.parse(fs.readFileSync(path.join(dataDir, `${slug}.objection-groups.json`), 'utf8'));
-const facts = JSON.parse(fs.readFileSync(path.join(dataDir, `${slug}.product.json`), 'utf8'));
-
 await connectDatabase();
 try {
   const product = await prisma.products.findFirstOrThrow({ where: { slug } });
+  // Saved in Admin → Products, else prisma/data/<slug>.objection-groups.json and .product.json (G2)
+  const config = loadProductData(product, 'objection-groups', null);
+  const facts = loadProductData(product, 'product', {}) || {};
 
   const dimensions = (await prisma.product_segments.groupBy({ by: ['dimension'], where: { product_id: product.id } }))
-    .map((d) => d.dimension)
-    .filter((d) => SEGMENT_DIMENSIONS.includes(d));
-  const segmentGroups = dimensions.map((dimension) => ({
-    key: `segments:${dimension}`,
-    label: `Segment objections by ${dimension}`,
-    focus: config.segment_groups.focus.replace('{{dimension}}', dimension),
-    target: config.segment_groups.target,
-    dimension,
-  }));
-  const groups = [...config.groups, ...segmentGroups].filter((g) => !only || g.key === only);
+    .map((d) => d.dimension);
+  const groups = objectionGroupsFor(config, dimensions).filter((g) => !only || g.key === only);
   if (!groups.length) throw new Error(`No group matches --only ${only}`);
 
   const credit = await assertBalanceAboveFloor(0.3 * groups.length);
@@ -47,7 +36,7 @@ try {
   let total = 0;
   const { failures } = await runPool(
     groups,
-    (group) => buildObjectionGroup({ productId: product.id, group, pricingRule: facts.pricing_rule }),
+    (group) => buildObjectionGroup({ productId: product.id, group, pricingRule: facts.pricing_rule || 'the prices stated in the material.' }),
     {
       concurrency: 3,
       onDone: ({ item, value, error }) => {

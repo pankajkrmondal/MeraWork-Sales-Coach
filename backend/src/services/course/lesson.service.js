@@ -143,7 +143,7 @@ export async function composeLesson({ lesson, note = '', regenerate = false, use
   const { program } = module;
   const { product } = program;
 
-  const facts = loadProductData(product.slug, 'product', {});
+  const facts = loadProductData(product, 'product', {});
   const outline = module.outline || {};
   const { pages, objections } = await lessonMaterial(product.id, lesson.plan || {}, outline.segment_tags || []);
   if (!pages.length && !objections.length) throw new AppError('This lesson has no source pages or objection items to write from.', 409);

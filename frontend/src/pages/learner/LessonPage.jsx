@@ -6,6 +6,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import api, { errorMessage } from '../../services/api.js';
 import Markdown from '../../components/Markdown.jsx';
 import AssistantDrawer from '../../components/AssistantDrawer.jsx';
+import SourceLink from '../../components/SourceLink.jsx';
 
 /** Lesson player (doc 09 step 3.1): content, key points, sources, mark complete, next. */
 export default function LessonPage() {
@@ -70,7 +71,7 @@ export default function LessonPage() {
           <Typography.Paragraph type="secondary" style={{ fontSize: 13 }}>
             Sources:{' '}
             {lesson.source_refs.map((r, i) => (
-              <span key={r.url}>{i > 0 && ' · '}<a href={r.url} target="_blank" rel="noreferrer">{r.url.replace(/^https?:\/\/[^/]+/, '')}</a></span>
+              <span key={r.url}>{i > 0 && ' · '}<SourceLink url={r.url} short /></span>
             ))}
           </Typography.Paragraph>
         )}

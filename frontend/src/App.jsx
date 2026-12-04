@@ -1,9 +1,10 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Spin } from 'antd';
 import { useAuth } from './context/AuthContext.jsx';
-import { ROLES, homePathFor } from './constants/roles.js';
+import { ADMIN_ROLES, REVIEW_ROLES, homePathFor } from './constants/roles.js';
 import AppLayout from './layouts/AppLayout.jsx';
 import LoginPage from './pages/LoginPage.jsx';
+import ChangePasswordPage from './pages/ChangePasswordPage.jsx';
 import NotFound from './pages/NotFound.jsx';
 import LearnerDashboard from './pages/learner/LearnerDashboard.jsx';
 import LessonPage from './pages/learner/LessonPage.jsx';
@@ -18,8 +19,11 @@ import VerifyCertificate from './pages/verify/VerifyCertificate.jsx';
 
 function RequireAuth({ roles, children }) {
   const { user, loading } = useAuth();
+  const location = useLocation();
   if (loading) return <Spin fullscreen />;
   if (!user) return <Navigate to="/login" replace />;
+  // An admin-created account (or a reset password) must choose its own password first (G1)
+  if (user.must_change_password && location.pathname !== '/change-password') return <Navigate to="/change-password" replace />;
   if (roles && !roles.includes(user.role)) return <Navigate to={homePathFor(user.role)} replace />;
   return children;
 }
@@ -27,6 +31,7 @@ function RequireAuth({ roles, children }) {
 function Home() {
   const { user, loading } = useAuth();
   if (loading) return <Spin fullscreen />;
+  if (user?.must_change_password) return <Navigate to="/change-password" replace />;
   return <Navigate to={user ? homePathFor(user.role) : '/login'} replace />;
 }
 
@@ -38,6 +43,7 @@ export default function App() {
       <Route path="/signup" element={<SignupPage />} />
       {/* Public: the certificate QR code opens this page */}
       <Route path="/verify/:code" element={<VerifyCertificate />} />
+      <Route path="/change-password" element={<RequireAuth><ChangePasswordPage /></RequireAuth>} />
 
       <Route
         element={
@@ -55,7 +61,7 @@ export default function App() {
         <Route
           path="/manager"
           element={
-            <RequireAuth roles={[ROLES.SALES_MANAGER, ROLES.PRODUCT_ADMIN, ROLES.SUPER_ADMIN]}>
+            <RequireAuth roles={REVIEW_ROLES}>
               <TeamReadiness />
             </RequireAuth>
           }
@@ -63,7 +69,7 @@ export default function App() {
         <Route
           path="/admin"
           element={
-            <RequireAuth roles={[ROLES.SUPER_ADMIN, ROLES.PRODUCT_ADMIN]}>
+            <RequireAuth roles={ADMIN_ROLES}>
               <AdminHome />
             </RequireAuth>
           }

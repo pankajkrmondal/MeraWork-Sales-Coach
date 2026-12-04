@@ -8,6 +8,7 @@ import AppError from '../utils/AppError.js';
 import catchAsync from '../utils/catchAsync.js';
 import { certificatePdf, issueCertificateIfEligible, learnerReadiness, validCertificate } from '../services/scoring/certificate.service.js';
 import { learnerDetail, managerPrograms, teamReadiness } from '../services/scoring/team.service.js';
+import { assertCanReviewLearner } from '../services/users/access.service.js';
 
 const certView = (c) => (c ? { id: c.id, code: c.code, title: c.title, issued_at: c.issued_at, is_pilot: c.is_pilot, overall: Number(c.overall), status: c.status } : null);
 
@@ -40,15 +41,17 @@ export const myReadiness = catchAsync(async (req, res) => {
   });
 });
 
-/** Certificate PDF: the owner, or a reviewer of the same organisation. */
+/** Certificate PDF: the owner, or a reviewer who may see this learner (team / product scope, G1). */
 export const certificateFile = catchAsync(async (req, res) => {
   const cert = await prisma.certificates.findUnique({
     where: { id: req.params.certificateId },
     include: { user: { select: { name: true, organization_id: true } }, program: { include: { product: true } } },
   });
-  const allowed = cert && cert.user.organization_id === req.user.organization_id
-    && (cert.user_id === req.user.id || REVIEW_ROLES.includes(req.user.role));
-  if (!allowed) throw new AppError('Certificate not found.', 404);
+  if (!cert || cert.user.organization_id !== req.user.organization_id) throw new AppError('Certificate not found.', 404);
+  if (cert.user_id !== req.user.id) {
+    if (!REVIEW_ROLES.includes(req.user.role)) throw new AppError('Certificate not found.', 404);
+    await assertCanReviewLearner(req.user, { learnerId: cert.user_id, learnerOrgId: cert.user.organization_id, productId: cert.program.product_id });
+  }
   if (cert.status !== 'valid') throw new AppError('This certificate has been revoked.', 410);
   const pdf = await certificatePdf(cert, { learnerName: cert.user.name, programName: cert.program.name, productName: cert.program.product.name });
   res.setHeader('Content-Type', 'application/pdf');
@@ -63,7 +66,7 @@ export const programs = catchAsync(async (req, res) => {
 });
 
 export const team = catchAsync(async (req, res) => {
-  res.json({ success: true, ...(await teamReadiness(req.user, req.params.programId)) });
+  res.json({ success: true, ...(await teamReadiness(req.user, req.params.programId, { teamId: req.validated?.teamId })) });
 });
 
 export const learner = catchAsync(async (req, res) => {

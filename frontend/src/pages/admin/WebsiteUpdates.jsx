@@ -7,6 +7,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import api, { errorMessage } from '../../services/api.js';
 import Markdown from '../../components/Markdown.jsx';
+import SourceLink from '../../components/SourceLink.jsx';
+import { useAdminProduct } from './AdminProduct.jsx';
 
 const TYPE = {
   new_feature: { color: 'purple', text: 'new feature' },
@@ -95,7 +97,7 @@ export default function WebsiteUpdates() {
     queryKey: ['content-updates', status],
     queryFn: () => api.get('/admin/content-updates', { params: { status } }).then((r) => r.data),
   });
-  const { data: products } = useQuery({ queryKey: ['admin-products'], queryFn: () => api.get('/admin/products').then((r) => r.data.products) });
+  const { products } = useAdminProduct();
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['content-updates'] });
   const review = useMutation({
     mutationFn: ({ id, decision }) => api.post(`/admin/content-updates/${id}/review`, { decision }, { timeout: 180_000 }),
@@ -122,7 +124,7 @@ export default function WebsiteUpdates() {
               Last sync {dayjs(data.runs[0].started_at).format('DD MMM HH:mm')}: {data.runs[0].status}, {data.runs[0].pages_checked} checked, {data.runs[0].pages_changed} changed, {data.runs[0].pages_new} new
             </Typography.Text>
           )}
-          {products?.map((p) => (
+          {products.filter((p) => p.sitemap_url || p.website_url).map((p) => (
             <Button key={p.id} icon={<SyncOutlined />} loading={resync.isPending} onClick={() => resync.mutate(p.id)}>Re-sync {p.name} now</Button>
           ))}
         </Space>
@@ -151,7 +153,7 @@ export default function WebsiteUpdates() {
             ),
             children: (
               <>
-                <Typography.Paragraph><a href={u.url} target="_blank" rel="noreferrer">{u.url}</a></Typography.Paragraph>
+                <Typography.Paragraph><SourceLink url={u.url} /></Typography.Paragraph>
                 <UpdateDetail u={u} />
               </>
             ),
@@ -166,8 +168,7 @@ export default function WebsiteUpdates() {
 export function CertificatesPanel() {
   const { message } = App.useApp();
   const queryClient = useQueryClient();
-  const { data: products } = useQuery({ queryKey: ['admin-products'], queryFn: () => api.get('/admin/products').then((r) => r.data.products) });
-  const productId = products?.[0]?.id;
+  const { productId } = useAdminProduct();
   const { data, isLoading } = useQuery({
     queryKey: ['admin-certificates', productId],
     queryFn: () => api.get(`/admin/products/${productId}/certificates`).then((r) => r.data.certificates),

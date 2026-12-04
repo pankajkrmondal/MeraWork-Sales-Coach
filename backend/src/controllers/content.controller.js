@@ -7,6 +7,7 @@ import prisma from '../config/database.js';
 import AppError from '../utils/AppError.js';
 import catchAsync from '../utils/catchAsync.js';
 import { objectionHash } from '../services/objections/objectionLibrary.service.js';
+import { accessibleProductIds } from '../services/users/access.service.js';
 
 async function productInOrg(productId, orgId) {
   const product = await prisma.products.findFirst({ where: { id: productId, organization_id: orgId } });
@@ -14,10 +15,11 @@ async function productInOrg(productId, orgId) {
   return product;
 }
 
+/** Products the admin works on: all of the organisation's, or a product manager's assigned ones. */
 export const listProducts = catchAsync(async (req, res) => {
   const products = await prisma.products.findMany({
-    where: { organization_id: req.user.organization_id },
-    select: { id: true, name: true, slug: true, website_url: true, status: true },
+    where: { organization_id: req.user.organization_id, id: { in: await accessibleProductIds(req.user) } },
+    select: { id: true, name: true, slug: true, website_url: true, sitemap_url: true, status: true },
     orderBy: { name: 'asc' },
   });
   res.json({ success: true, products });

@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import api, { errorMessage, postStream } from '../services/api.js';
 import Markdown from './Markdown.jsx';
+import SourceLink from './SourceLink.jsx';
 
 /** Source chips under an answer: lessons link inside the app, pages to the website. */
 function Sources({ sources, text }) {
@@ -16,7 +17,7 @@ function Sources({ sources, text }) {
       {shown.map((s) => (
         <Tag key={s.n}>
           [{s.n}]{' '}
-          {s.kind === 'lesson' ? <Link to={`/learn/lessons/${s.lesson_id}`}>{s.title}</Link> : <a href={s.url} target="_blank" rel="noreferrer">{s.title}</a>}
+          {s.kind === 'lesson' ? <Link to={`/learn/lessons/${s.lesson_id}`}>{s.title}</Link> : <SourceLink url={s.url} label={s.title} />}
         </Tag>
       ))}
     </Space>
