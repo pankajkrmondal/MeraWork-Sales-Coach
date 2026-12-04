@@ -6,6 +6,7 @@ import { ConfigProvider, App as AntApp } from 'antd';
 import App from './App.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
 import theme from './theme/index.js';
+import './theme/global.css';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },

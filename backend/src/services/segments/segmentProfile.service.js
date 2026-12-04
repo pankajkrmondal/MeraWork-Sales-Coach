@@ -16,10 +16,20 @@ import { sha256 } from '../../utils/hash.js';
  * @param {'need'|'team'|'industry'|'role'|'size'|'custom'} p.dimension
  * @param {string} p.segmentName e.g. "IT and Software"
  * @param {string} [p.userId]    who triggered it (for the usage log)
+ * @param {boolean} [p.force]    regenerate even an approved profile whose page has not changed
+ * @returns {Promise<{ segment: object, skipped: boolean, costUsd: number, cached: boolean }>}
  */
-export async function buildSegmentProfile({ sourceId, dimension, segmentName, userId = null }) {
+export async function buildSegmentProfile({ sourceId, dimension, segmentName, userId = null, force = false }) {
   const source = await prisma.kb_sources.findUniqueOrThrow({ where: { id: sourceId } });
   const product = await prisma.products.findUniqueOrThrow({ where: { id: source.product_id } });
+
+  // An approved profile of an unchanged page stays as it is: regenerating would reset its approval
+  const current = await prisma.product_segments.findUnique({
+    where: { product_id_dimension_name: { product_id: product.id, dimension, name: segmentName } },
+  });
+  if (!force && current?.status === 'approved' && current.content_hash === sha256(source.text)) {
+    return { segment: current, skipped: true, costUsd: 0, cached: false };
+  }
 
   const prompt = loadPrompt('segment_profile', 1);
   const system = renderPrompt(prompt.text, {
@@ -29,7 +39,7 @@ export async function buildSegmentProfile({ sourceId, dimension, segmentName, us
     url: source.url ?? '',
   });
 
-  const { data, model } = await callAI({
+  const { data, model, costUsd, cached } = await callAI({
     route: 'segment_profile',
     system,
     messages: [{ role: 'user', content: `<page_text>\n${source.text}\n</page_text>` }],
@@ -39,7 +49,7 @@ export async function buildSegmentProfile({ sourceId, dimension, segmentName, us
     userId,
   });
 
-  return prisma.product_segments.upsert({
+  const segment = await prisma.product_segments.upsert({
     where: { product_id_dimension_name: { product_id: product.id, dimension, name: segmentName } },
     create: {
       organization_id: product.organization_id,
@@ -59,4 +69,5 @@ export async function buildSegmentProfile({ sourceId, dimension, segmentName, us
       approved_at: null,
     },
   });
+  return { segment, skipped: false, costUsd, cached };
 }

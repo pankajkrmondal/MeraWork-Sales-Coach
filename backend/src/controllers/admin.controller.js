@@ -5,10 +5,18 @@ import { istPeriodStart } from '../utils/time.js';
 import { getQueue, QUEUES } from '../queues/index.js';
 import AppError from '../utils/AppError.js';
 import catchAsync from '../utils/catchAsync.js';
+import { reviewContentUpdate as reviewUpdate } from '../services/sync/syncChanges.service.js';
 
-/** AI cost page data: spend today and this month, by route (doc 09 step 6.4). */
+/** AI cost page data: spend today and this month, by route, plus daily spend for the last 14 days (doc 09 step 6.4). */
 export const aiUsage = catchAsync(async (req, res) => {
   const result = {};
+  const daily = await prisma.$queryRaw`
+    SELECT to_char(date_trunc('day', created_at AT TIME ZONE 'Asia/Kolkata'), 'YYYY-MM-DD') AS day,
+           SUM(cost_usd)::float AS cost_usd, COUNT(*)::int AS calls
+    FROM ai_usage_log
+    WHERE environment = ${config.env} AND created_at >= now() - interval '14 days'
+    GROUP BY 1 ORDER BY 1`;
+  result.daily = daily;
   for (const period of ['day', 'month']) {
     const since = istPeriodStart(period);
     const rows = await prisma.ai_usage_log.groupBy({
@@ -64,6 +72,9 @@ export const approveUser = catchAsync(async (req, res) => {
   });
   if (!user) throw new AppError('User not found.', 404);
   if (user.status !== USER_STATUS.PENDING) throw new AppError('This user is not waiting for approval.', 409);
+  if (user.source === 'self_signup' && !user.email_verified_at) {
+    throw new AppError('This person has not verified their email yet.', 409);
+  }
   await prisma.users.update({
     where: { id: user.id },
     data: { status: USER_STATUS.ACTIVE, approved_by: req.user.id, approved_at: new Date() },
@@ -71,12 +82,62 @@ export const approveUser = catchAsync(async (req, res) => {
   res.json({ success: true });
 });
 
-/** Daily-sync approval queue. */
-export const contentUpdates = catchAsync(async (req, res) => {
-  const updates = await prisma.content_updates.findMany({
-    where: { status: req.query.status || 'pending' },
-    orderBy: { created_at: 'desc' },
-    take: 200,
+/** Sign-up switch and which products are open (published) for sign-up and learning. */
+export const signupSettings = catchAsync(async (req, res) => {
+  const setting = await prisma.app_settings.findUnique({ where: { key: 'signup_enabled' } });
+  const products = await prisma.products.findMany({
+    where: { organization_id: req.user.organization_id },
+    select: { id: true, name: true, status: true },
+    orderBy: { name: 'asc' },
   });
-  res.json({ success: true, updates });
+  res.json({ success: true, enabled: setting ? setting.value === true : config.signup.enabledDefault, products });
+});
+
+export const updateSignupSetting = catchAsync(async (req, res) => {
+  await prisma.app_settings.upsert({
+    where: { key: 'signup_enabled' },
+    create: { key: 'signup_enabled', value: req.body.enabled, updated_by: req.user.id },
+    update: { value: req.body.enabled, updated_by: req.user.id },
+  });
+  res.json({ success: true, enabled: req.body.enabled });
+});
+
+/** Publishes or unpublishes a product: published products appear in the sign-up list. */
+export const updateProductStatus = catchAsync(async (req, res) => {
+  const product = await prisma.products.findFirst({ where: { id: req.params.productId, organization_id: req.user.organization_id } });
+  if (!product) throw new AppError('Product not found.', 404);
+  const updated = await prisma.products.update({ where: { id: product.id }, data: { status: req.body.status } });
+  res.json({ success: true, product: { id: updated.id, name: updated.name, status: updated.status } });
+});
+
+/** Daily-sync approval queue, with the latest sync runs. */
+export const contentUpdates = catchAsync(async (req, res) => {
+  const scope = { product: { organization_id: req.user.organization_id } };
+  const [updates, runs, counts] = await Promise.all([
+    prisma.content_updates.findMany({
+      where: { ...scope, status: req.query.status || 'pending' },
+      include: { product: { select: { name: true } } },
+      orderBy: { created_at: 'desc' },
+      take: 200,
+    }),
+    prisma.sync_runs.findMany({ orderBy: { started_at: 'desc' }, take: 10 }),
+    prisma.content_updates.groupBy({ by: ['status'], where: scope, _count: { _all: true } }),
+  ]);
+  res.json({
+    success: true,
+    updates,
+    runs,
+    counts: Object.fromEntries(counts.map((c) => [c.status, c._count._all])),
+  });
+});
+
+/** Approve or reject one daily-sync item (doc 09 step 6.5). */
+export const reviewContentUpdate = catchAsync(async (req, res) => {
+  const result = await reviewUpdate({
+    id: req.params.id,
+    decision: req.body.decision,
+    userId: req.user.id,
+    organizationId: req.user.organization_id,
+  });
+  res.json({ success: true, ...result });
 });

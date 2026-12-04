@@ -1,0 +1,253 @@
+[
+  {
+    "key": "cert-ceo-smb",
+    "level": "weak",
+    "mode": "practice",
+    "outcome": "turn_cap",
+    "learnerTurns": 12,
+    "stages": [
+      "pitch",
+      "objections",
+      "objections",
+      "objections",
+      "objections",
+      "objections",
+      "discovery",
+      "discovery",
+      "close",
+      "close",
+      "close",
+      "close"
+    ],
+    "missingState": 0,
+    "unreadable": [],
+    "cost": 0.02852805,
+    "usage": {
+      "input": 73282,
+      "cached": 46390
+    },
+    "file": "evals\\results\\roleplay\\2026-12-02\\cert-ceo-smb-practice-weak.md"
+  },
+  {
+    "key": "cert-ceo-smb",
+    "level": "average",
+    "mode": "practice",
+    "outcome": "buyer_ended",
+    "learnerTurns": 12,
+    "stages": [
+      "discovery",
+      "discovery",
+      "pitch",
+      "discovery",
+      "close",
+      "objections",
+      "objections",
+      "objections",
+      "close",
+      "close",
+      "close",
+      "close"
+    ],
+    "missingState": 0,
+    "unreadable": [],
+    "cost": 0.028710000000000003,
+    "usage": {
+      "input": 78216,
+      "cached": 55740
+    },
+    "file": "evals\\results\\roleplay\\2026-12-02\\cert-ceo-smb-practice-average.md"
+  },
+  {
+    "key": "cert-ceo-smb",
+    "level": "strong",
+    "mode": "practice",
+    "outcome": "buyer_ended",
+    "learnerTurns": 12,
+    "stages": [
+      "discovery",
+      "discovery",
+      "discovery",
+      "discovery",
+      "close",
+      "close",
+      "close",
+      "close",
+      "close",
+      "close",
+      "close",
+      "close"
+    ],
+    "missingState": 0,
+    "unreadable": [],
+    "cost": 0.030019085000000004,
+    "usage": {
+      "input": 80895,
+      "cached": 51101
+    },
+    "file": "evals\\results\\roleplay\\2026-12-02\\cert-ceo-smb-practice-strong.md"
+  },
+  {
+    "key": "cert-chro-enterprise",
+    "level": "weak",
+    "mode": "practice",
+    "outcome": "buyer_ended",
+    "learnerTurns": 9,
+    "stages": [
+      "discovery",
+      "discovery",
+      "discovery",
+      "objections",
+      "objections",
+      "objections",
+      "objections",
+      "close",
+      "close"
+    ],
+    "missingState": 0,
+    "unreadable": [],
+    "cost": 0.020800745000000002,
+    "usage": {
+      "input": 51854,
+      "cached": 36072
+    },
+    "file": "evals\\results\\roleplay\\2026-12-02\\cert-chro-enterprise-practice-weak.md"
+  },
+  {
+    "key": "cert-chro-enterprise",
+    "level": "average",
+    "mode": "practice",
+    "outcome": "buyer_ended",
+    "learnerTurns": 8,
+    "stages": [
+      "discovery",
+      "discovery",
+      "objections",
+      "objections",
+      "objections",
+      "objections",
+      "close",
+      "close"
+    ],
+    "missingState": 0,
+    "unreadable": [],
+    "cost": 0.018998654999999996,
+    "usage": {
+      "input": 47709,
+      "cached": 31563
+    },
+    "file": "evals\\results\\roleplay\\2026-12-02\\cert-chro-enterprise-practice-average.md"
+  },
+  {
+    "key": "cert-chro-enterprise",
+    "level": "strong",
+    "mode": "practice",
+    "outcome": "next_step",
+    "learnerTurns": 12,
+    "stages": [
+      "discovery",
+      "discovery",
+      "discovery",
+      "objections",
+      "objections",
+      "objections",
+      "close",
+      "close",
+      "close",
+      "close",
+      "close",
+      "close"
+    ],
+    "missingState": 0,
+    "unreadable": [],
+    "cost": 0.031326915,
+    "usage": {
+      "input": 82983,
+      "cached": 49599
+    },
+    "file": "evals\\results\\roleplay\\2026-12-02\\cert-chro-enterprise-practice-strong.md"
+  },
+  {
+    "key": "cert-coo-midsize",
+    "level": "weak",
+    "mode": "practice",
+    "outcome": "next_step",
+    "learnerTurns": 10,
+    "stages": [
+      "pitch",
+      "discovery",
+      "discovery",
+      "objections",
+      "objections",
+      "objections",
+      "objections",
+      "objections",
+      "close",
+      "close"
+    ],
+    "missingState": 0,
+    "unreadable": [],
+    "cost": 0.02356814,
+    "usage": {
+      "input": 57717,
+      "cached": 39924
+    },
+    "file": "evals\\results\\roleplay\\2026-12-02\\cert-coo-midsize-practice-weak.md"
+  },
+  {
+    "key": "cert-coo-midsize",
+    "level": "average",
+    "mode": "practice",
+    "outcome": "buyer_ended",
+    "learnerTurns": 12,
+    "stages": [
+      "discovery",
+      "discovery",
+      "objections",
+      "objections",
+      "objections",
+      "objections",
+      "objections",
+      "objections",
+      "close",
+      "close",
+      "close",
+      "close"
+    ],
+    "missingState": 0,
+    "unreadable": [],
+    "cost": 0.028299060000000008,
+    "usage": {
+      "input": 71384,
+      "cached": 48796
+    },
+    "file": "evals\\results\\roleplay\\2026-12-02\\cert-coo-midsize-practice-average.md"
+  },
+  {
+    "key": "cert-coo-midsize",
+    "level": "strong",
+    "mode": "practice",
+    "outcome": "buyer_ended",
+    "learnerTurns": 11,
+    "stages": [
+      "discovery",
+      "discovery",
+      "discovery",
+      "discovery",
+      "objections",
+      "objections",
+      "objections",
+      "close",
+      "close",
+      "close",
+      "close"
+    ],
+    "missingState": 0,
+    "unreadable": [],
+    "cost": 0.02639736,
+    "usage": {
+      "input": 67489,
+      "cached": 48796
+    },
+    "file": "evals\\results\\roleplay\\2026-12-02\\cert-coo-midsize-practice-strong.md"
+  }
+]

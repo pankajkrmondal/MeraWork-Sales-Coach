@@ -38,6 +38,42 @@ export function getCacheClient() {
   return cacheClient;
 }
 
+/**
+ * Rejects when `promise` takes longer than `ms`. Needed because ioredis (with
+ * maxRetriesPerRequest: null, as BullMQ requires) waits forever while Redis is down.
+ */
+export function withRedisTimeout(promise, ms = 2000) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`Redis did not answer within ${ms} ms`)), ms);
+    }),
+  ]).finally(() => clearTimeout(timer));
+}
+
+/** Resolves when Redis answers PING; rejects when it is down or slow. */
+export async function pingRedis(ms = 2000) {
+  await withRedisTimeout(getCacheClient().ping(), ms);
+}
+
+/** Startup log line for the API and the worker, so a missing Redis is obvious. */
+export async function logRedisStatus(processName) {
+  const where = `${config.redis.host}:${config.redis.port}`;
+  try {
+    await pingRedis(5000);
+    logger.info(`✅ Redis reachable at ${where} (key prefix "${config.redis.prefix}")`);
+    return true;
+  } catch {
+    logger.error(
+      `❌ Redis is not reachable at ${where}. The ${processName} keeps retrying, but background jobs `
+        + '(course generation, ingestion, website sync) fail until Redis runs. Locally, start the whole '
+        + 'project with "npm run dev" in the sales-coach folder; on a server, run "sudo systemctl enable --now redis-server".',
+    );
+    return false;
+  }
+}
+
 export async function disconnectRedis() {
   if (cacheClient) {
     await cacheClient.quit().catch(() => {});

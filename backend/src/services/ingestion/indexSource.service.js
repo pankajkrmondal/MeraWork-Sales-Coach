@@ -5,25 +5,35 @@ import { embedTexts } from '../../ai/embeddings.js';
 import { sha256 } from '../../utils/hash.js';
 import { chunkText } from './chunker.js';
 import { insertChunk, supersedeSourceChunks } from './kbStore.js';
+import { tagChunksWithSegments } from '../segments/segmentRegistry.js';
 
 /**
  * Chunks and embeds one source's text into kb_chunks (Road-Map doc 09, step 1.4).
  *
  * - Only chunks whose content is new to the product are embedded, so re-indexing
  *   an unchanged or slightly changed page costs little or nothing.
- * - The source's previous chunks are marked superseded, never deleted; unchanged
- *   ones are restored afterwards so they stay searchable.
+ * - Chunks whose text is no longer on the page are marked superseded, never
+ *   deleted; chunks still on the page keep their status (published stays
+ *   published), and earlier superseded chunks whose text came back return as draft.
  * - New chunks start as "draft" and become "published" when content is approved.
  */
+
+/** The chunk texts and hashes indexSource would store for a page (page title on every chunk). */
+export function pageChunks(text, title) {
+  // The page title goes on every chunk, so a chunk such as "Choose Mera Work if…"
+  // still says which page (and which competitor or segment) it came from
+  const chunks = chunkText(text).map((c) => (title ? `${title}\n\n${c}` : c));
+  return { chunks, hashes: chunks.map((c) => sha256(c)) };
+}
+
 export async function indexSource(sourceId) {
   const source = await prisma.kb_sources.findUnique({ where: { id: sourceId } });
   if (!source?.text) {
     logger.warn('indexSource: source has no text', { sourceId });
-    return { chunks: 0, embedded: 0 };
+    return { chunks: 0, embedded: 0, supersededIds: [] };
   }
 
-  const chunks = chunkText(source.text);
-  const hashes = chunks.map((c) => sha256(c));
+  const { chunks, hashes } = pageChunks(source.text, source.title);
 
   const existing = await prisma.$queryRawUnsafe(
     `SELECT content_hash FROM kb_chunks WHERE product_id = $1::uuid AND content_hash = ANY($2::text[])`,
@@ -33,7 +43,7 @@ export async function indexSource(sourceId) {
   const known = new Set(existing.map((r) => r.content_hash.trim()));
   const fresh = chunks.map((content, i) => ({ content, i })).filter((c) => !known.has(hashes[c.i]));
 
-  await supersedeSourceChunks(source.id);
+  const supersededIds = await supersedeSourceChunks(source.id, hashes);
 
   const vectors = await embedTexts(fresh.map((c) => c.content), 'RETRIEVAL_DOCUMENT');
   for (let k = 0; k < fresh.length; k += 1) {
@@ -49,7 +59,7 @@ export async function indexSource(sourceId) {
     });
   }
 
-  // Unchanged chunks of this source: back from superseded to draft
+  // Earlier superseded chunks of this source whose text is back on the page: draft again
   await prisma.$executeRawUnsafe(
     `UPDATE kb_chunks SET status = 'draft'
      WHERE source_id = $1::uuid AND status = 'superseded' AND content_hash = ANY($2::text[])`,
@@ -57,6 +67,8 @@ export async function indexSource(sourceId) {
     hashes,
   );
 
-  logger.info('Indexed source', { url: source.url, chunks: chunks.length, embedded: fresh.length });
-  return { chunks: chunks.length, embedded: fresh.length };
+  await tagChunksWithSegments({ productId: source.product_id, sourceId: source.id });
+
+  logger.info('Indexed source', { url: source.url, chunks: chunks.length, embedded: fresh.length, superseded: supersededIds.length });
+  return { chunks: chunks.length, embedded: fresh.length, supersededIds };
 }

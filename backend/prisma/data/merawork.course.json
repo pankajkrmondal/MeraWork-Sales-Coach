@@ -1,0 +1,25 @@
+{
+  "target_modules": "13 to 15",
+  "lessons_per_module": "3 to 5",
+  "exclude_paths": [
+    "/signup/", "/download/", "/contact/", "/book-demo/", "/affiliate-program/", "/partnership-program/",
+    "/terms-of-service/", "/privacy-policy/", "/webinars/", "/resources/", "/client-centre/", "/roadmap/"
+  ],
+  "comparison_path": "/comparisons/",
+  "suggested_outline": [
+    "MeraWork in one page: what it is, who buys it, why (home, about, features index)",
+    "How it works and going live (how it works, installation guides, help)",
+    "Time, activity and attendance tracking",
+    "App, website, screenshot and live-screen monitoring",
+    "Dashboards, reports and Anomaly Analysis",
+    "Projects, tasks and integrations",
+    "Trust: security, privacy, compliance, data residency",
+    "Pricing, plans, trial and ROI",
+    "Selling by role: CEO, CHRO, COO, CFO, CIO/CTO",
+    "Selling by industry, team and size",
+    "Competitive positioning (top competitors only)",
+    "Proof: case studies and results",
+    "Sales skills: discovery, pitching, objection handling",
+    "Sales skills: closing and next steps"
+  ]
+}

@@ -211,22 +211,64 @@ model product_segments {
   @@unique([product_id, dimension, name])
 }
 
+/// Objection and FAQ library (doc 09 step 1.10, doc 11 section 3.2). Built from
+/// the website now; email insights can add rows later (source_type email_insight).
+/// Used by lessons, the question pool, persona hidden objections and the Assistant.
+model objections {
+  id              String    @id @default(uuid()) @db.Uuid
+  organization_id String    @db.Uuid
+  product_id      String    @db.Uuid
+  /// price | privacy_trust | competitor | adoption | value_roi | fit_scope | setup_support | other
+  category        String    @db.VarChar(30)
+  /// Buyer's words
+  objection       String
+  /// Answer supported by the sources, 1–3 sentences
+  response        String
+  proof_point     String?
+  /// e.g. "Hubstaff" for competitor objections
+  competitor      String?   @db.VarChar(100)
+  /// e.g. ["industry:finance", "role:cfo"]
+  segment_tags    String[]  @default([])
+  source_urls     String[]  @default([])
+  /// Library group that produced it, e.g. "competitor:hubstaff", "trust", "segments"
+  group_key       String    @db.VarChar(50)
+  source_type     String    @default("website") @db.VarChar(20) // website | email_insight | manual
+  status          String    @default("draft") @db.VarChar(20) // draft | approved | rejected
+  content_hash    String    @db.Char(64)
+  prompt_version  String?   @db.VarChar(50)
+  model           String?   @db.VarChar(100)
+  /// The SuperAdmin who approved or rejected it, and when
+  approved_by     String?   @db.Uuid
+  approved_at     DateTime? @db.Timestamptz(6)
+  created_at      DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([product_id, content_hash])
+  @@index([product_id, status, category])
+}
+
 // ── Course ─────────────────────────────────────────────────────────
 
+/// Course module. Lifecycle (doc 09 phase 2): draft (outline proposed) →
+/// outline_approved (lessons can be written) → published (all lessons approved;
+/// visible to learners, source chunks published).
 model modules {
   id              String    @id @default(uuid()) @db.Uuid
   organization_id String    @db.Uuid
   program_id      String    @db.Uuid
   sort_order      Int
   title           String    @db.VarChar(200)
-  /// { objectives: [], concepts: [{ id, name }] }
+  kind            String    @default("product") @db.VarChar(20) // product | segment | skills
+  /// { summary, objectives: [], concepts: [{ id, name, description }], source_urls: [], segment_tags: [] }
   outline         Json      @default("{}")
-  status          String    @default("draft") @db.VarChar(20) // draft | approved | published
+  status          String    @default("draft") @db.VarChar(20) // draft | outline_approved | published
   content_hash    String?   @db.Char(64)
   prompt_version  String?   @db.VarChar(50)
   model           String?   @db.VarChar(100)
+  /// Outline approval
   approved_by     String?   @db.Uuid
   approved_at     DateTime? @db.Timestamptz(6)
+  published_by    String?   @db.Uuid
+  published_at    DateTime? @db.Timestamptz(6)
   created_at      DateTime  @default(now()) @db.Timestamptz(6)
 
   program       programs        @relation(fields: [program_id], references: [id], onDelete: Cascade)
@@ -238,20 +280,105 @@ model modules {
   @@unique([program_id, sort_order])
 }
 
+/// Lesson. Status: planned (from the outline, no content yet) → draft (written
+/// or edited) → approved. Learners see it when its module is published.
 model lessons {
-  id          String   @id @default(uuid()) @db.Uuid
-  module_id   String   @db.Uuid
-  sort_order  Int
-  title       String   @db.VarChar(200)
-  content_md  String
-  /// [{ chunk_id, url }]
-  source_refs Json     @default("[]")
-  status      String   @default("draft") @db.VarChar(20)
-  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  id             String    @id @default(uuid()) @db.Uuid
+  module_id      String    @db.Uuid
+  sort_order     Int
+  title          String    @db.VarChar(200)
+  /// What the lesson must cover, from the outline (editable before writing)
+  focus          String?
+  /// { source_urls: [], objection_categories: [] } — the material the lesson is written from
+  plan           Json      @default("{}")
+  content_md     String    @default("")
+  key_points     Json      @default("[]")
+  /// [{ url }]: pages the lesson relies on
+  source_refs    Json      @default("[]")
+  status         String    @default("planned") @db.VarChar(20) // planned | draft | approved
+  content_hash   String?   @db.Char(64)
+  prompt_version String?   @db.VarChar(50)
+  model          String?   @db.VarChar(100)
+  generated_at   DateTime? @db.Timestamptz(6)
+  approved_by    String?   @db.Uuid
+  approved_at    DateTime? @db.Timestamptz(6)
+  created_at     DateTime  @default(now()) @db.Timestamptz(6)
 
-  module modules @relation(fields: [module_id], references: [id], onDelete: Cascade)
+  module    modules            @relation(fields: [module_id], references: [id], onDelete: Cascade)
+  revisions lesson_revisions[]
 
   @@unique([module_id, sort_order])
+}
+
+/// A new version of a lesson in a published module (for example after the daily
+/// sync flags it). Learners keep seeing the live lesson until a SuperAdmin
+/// approves the revision; approval copies it into the lesson, keeps the old text
+/// in `previous`, and sends the lesson's quiz questions back for a re-check.
+/// Status: draft (being written or edited) → approved | rejected. One draft per lesson.
+model lesson_revisions {
+  id                String    @id @default(uuid()) @db.Uuid
+  lesson_id         String    @db.Uuid
+  content_md        String    @default("")
+  key_points        Json      @default("[]")
+  source_refs       Json      @default("[]")
+  /// Why the lesson is revised (reviewer note, or the website change behind it)
+  note              String?
+  /// The daily-sync item that led to this revision, if any
+  content_update_id String?   @db.Uuid
+  /// copy (hand edit of the live text) | ai (rewritten from the current website text)
+  origin            String    @default("copy") @db.VarChar(10)
+  status            String    @default("draft") @db.VarChar(20) // draft | approved | rejected
+  /// AI rewrite running in the worker: none | running | failed (error in `error`)
+  ai_status         String    @default("none") @db.VarChar(10)
+  error             String?
+  /// Problems the reviewer must see (discount mention, removed sources, short text)
+  warnings          Json      @default("[]")
+  prompt_version    String?   @db.VarChar(50)
+  model             String?   @db.VarChar(100)
+  /// The live lesson as it was before this revision was approved
+  previous          Json?
+  created_by        String?   @db.Uuid
+  created_at        DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at        DateTime  @default(now()) @updatedAt @db.Timestamptz(6)
+  reviewed_by       String?   @db.Uuid
+  reviewed_at       DateTime? @db.Timestamptz(6)
+
+  lesson lessons @relation(fields: [lesson_id], references: [id], onDelete: Cascade)
+
+  @@index([lesson_id, status])
+}
+
+/// A learner finished reading a lesson (doc 09 step 3.1)
+model lesson_progress {
+  user_id      String   @db.Uuid
+  lesson_id    String   @db.Uuid
+  completed_at DateTime @default(now()) @db.Timestamptz(6)
+  /// Last time the learner went through the lesson again; relearning after a failed quiz updates it
+  reviewed_at  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@id([user_id, lesson_id])
+}
+
+/// Learning Assistant conversation (doc 09 step 3.2). Answers count against the
+/// daily limit; failed calls are never stored, so they never count.
+model assistant_messages {
+  id         String   @id @default(uuid()) @db.Uuid
+  user_id    String   @db.Uuid
+  program_id String   @db.Uuid
+  module_id  String?  @db.Uuid
+  thread_id  String   @db.Uuid
+  role       String   @db.VarChar(20) // user | assistant
+  content    String
+  /// [{ n, kind: lesson|page, title, url?, lesson_id? }] for assistant answers
+  sources    Json     @default("[]")
+  model      String?  @db.VarChar(100)
+  cached     Boolean  @default(false)
+  /// ai_cache key of a first-turn answer, removed on thumbs-down so it is not served again
+  cache_key  String?  @db.Char(64)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([user_id, created_at])
+  @@index([thread_id, created_at])
 }
 
 model module_chunks {
@@ -266,27 +393,39 @@ model module_chunks {
 
 // ── Assessment ─────────────────────────────────────────────────────
 
+/// Question pool (doc 09 steps 4.1–4.2). Status: unverified (written) →
+/// checked (passed the Tier 1 check against its lesson) or flagged (failed it, or
+/// a near-duplicate) → verified (approved by a SuperAdmin: live in quizzes) | retired.
 model questions {
-  id                  String   @id @default(uuid()) @db.Uuid
-  module_id           String   @db.Uuid
-  concept_id          String   @db.VarChar(50)
-  type                String   @db.VarChar(20) // mcq | scenario_mcq | true_false
-  difficulty          String   @db.VarChar(10) // easy | medium | hard
+  id                  String    @id @default(uuid()) @db.Uuid
+  module_id           String    @db.Uuid
+  /// The lesson the question was written from; a wrong answer sends the learner back to it
+  lesson_id           String?   @db.Uuid
+  concept_id          String    @db.VarChar(50)
+  type                String    @db.VarChar(20) // mcq | scenario_mcq | true_false
+  difficulty          String    @db.VarChar(10) // easy | medium | hard
   stem                String
   options             Json
   /// Stored as text; the server shuffles options and works out the index itself
   correct_option_text String
   explanation         String
-  segment_tags        String[] @default([])
-  source_chunk_ids    String[] @default([])
-  status              String   @default("unverified") @db.VarChar(20) // unverified | verified | flagged | retired
-  prompt_version      String?  @db.VarChar(50)
-  model               String?  @db.VarChar(100)
-  created_at          DateTime @default(now()) @db.Timestamptz(6)
+  segment_tags        String[]  @default([])
+  source_chunk_ids    String[]  @default([])
+  status              String    @default("unverified") @db.VarChar(20) // unverified | checked | flagged | verified | retired
+  /// Why it was flagged (AI check or duplicate), for the reviewer
+  check_notes         String?
+  content_hash        String?   @db.Char(64)
+  times_served        Int       @default(0)
+  prompt_version      String?   @db.VarChar(50)
+  model               String?   @db.VarChar(100)
+  approved_by         String?   @db.Uuid
+  approved_at         DateTime? @db.Timestamptz(6)
+  created_at          DateTime  @default(now()) @db.Timestamptz(6)
 
   module modules @relation(fields: [module_id], references: [id], onDelete: Cascade)
 
   @@index([module_id, status])
+  @@index([lesson_id])
 }
 
 model quiz_attempts {
@@ -299,6 +438,8 @@ model quiz_attempts {
   score         Decimal?  @db.Decimal(5, 2)
   passed        Boolean?
   weak_concepts Json?
+  /// Lesson ids to go through again before a retry (after a failed attempt)
+  relearn_lessons Json?
   started_at    DateTime  @default(now()) @db.Timestamptz(6)
   submitted_at  DateTime? @db.Timestamptz(6)
 
@@ -310,7 +451,9 @@ model quiz_attempts {
 
 // ── Roleplay and scoring ───────────────────────────────────────────
 
-/// Persona = role + industry + size + team + need (doc 11 section 4.2)
+/// Persona = role + industry + size + team + need (doc 11 section 4.2).
+/// Status: draft (built by an admin, waiting for approval) → approved | retired;
+/// auto = a learner's on-demand practice buyer (practice only, never certification).
 model personas {
   id               String   @id @default(uuid()) @db.Uuid
   organization_id  String   @db.Uuid
@@ -326,7 +469,12 @@ model personas {
   is_certification Boolean  @default(false)
   /// Hash of the segment combination, for cached on-demand practice personas
   combination_hash String?  @db.Char(64)
-  status           String   @default("draft") @db.VarChar(20)
+  status           String   @default("draft") @db.VarChar(20) // draft | approved | retired | auto
+  prompt_version   String?  @db.VarChar(50)
+  model            String?  @db.VarChar(100)
+  created_by       String?  @db.Uuid
+  approved_by      String?  @db.Uuid
+  approved_at      DateTime? @db.Timestamptz(6)
   created_at       DateTime @default(now()) @db.Timestamptz(6)
 
   program           programs            @relation(fields: [program_id], references: [id], onDelete: Cascade)
@@ -342,13 +490,17 @@ model roleplay_sessions {
   mode       String    @db.VarChar(20) // practice | certification
   status     String    @default("active") @db.VarChar(20) // active | finished | abandoned
   stage      String    @default("discovery") @db.VarChar(20) // discovery | pitch | objections | close
+  /// learner_ended | next_step (buyer agreed) | buyer_ended | turn_cap | expired
+  end_reason String?   @db.VarChar(20)
+  /// An admin trying a persona (draft personas allowed); never counts towards a certificate
+  is_preview Boolean   @default(false)
   started_at DateTime  @default(now()) @db.Timestamptz(6)
   ended_at   DateTime? @db.Timestamptz(6)
 
-  user        users            @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  persona     personas         @relation(fields: [persona_id], references: [id])
-  turns       roleplay_turns[]
-  evaluations evaluations[]
+  user       users            @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  persona    personas         @relation(fields: [persona_id], references: [id])
+  turns      roleplay_turns[]
+  evaluation evaluations?
 }
 
 model roleplay_turns {
@@ -357,6 +509,8 @@ model roleplay_turns {
   turn_index Int
   speaker    String   @db.VarChar(20) // learner | counterpart
   content    String
+  /// Counterpart turns: { stage, outcome, model } as reported by the buyer
+  meta       Json     @default("{}")
   created_at DateTime @default(now()) @db.Timestamptz(6)
 
   session roleplay_sessions @relation(fields: [session_id], references: [id], onDelete: Cascade)
@@ -364,20 +518,26 @@ model roleplay_turns {
   @@unique([session_id, turn_index])
 }
 
+/// One scorecard per roleplay session (doc 09 step 6.1). Status: pending
+/// (scoring running) → done | failed. A rescore updates the same row.
 model evaluations {
   id               String   @id @default(uuid()) @db.Uuid
-  session_id       String   @db.Uuid
-  /// [{ key, score, evidence_quote, reason }] — median per dimension for certification
-  dimension_scores Json
+  session_id       String   @unique @db.Uuid
+  status           String   @default("done") @db.VarChar(20) // pending | done | failed
+  /// [{ key, name, score, evidence_quote, reason }] — median per dimension for certification
+  dimension_scores Json     @default("[]")
   /// Computed in code from dimension weights, never by the model
-  overall          Decimal  @db.Decimal(5, 2)
-  /// strengths, improvements, factual_errors, recommended_module_ids (from the median run)
-  feedback         Json
+  overall          Decimal? @db.Decimal(5, 2)
+  /// summary, strengths, improvements, factual_errors, objections, recommended_modules (from the median run)
+  feedback         Json     @default("{}")
   /// All scoring runs, kept for variance checks
   runs             Json     @default("[]")
   model            String?  @db.VarChar(100)
   prompt_version   String?  @db.VarChar(50)
+  cost_usd         Decimal  @default(0) @db.Decimal(10, 5)
+  error            String?
   created_at       DateTime @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime @default(now()) @updatedAt @db.Timestamptz(6)
 
   session roleplay_sessions @relation(fields: [session_id], references: [id], onDelete: Cascade)
 }
@@ -392,10 +552,16 @@ model certificates {
   is_pilot   Boolean  @default(true)
   status     String   @default("valid") @db.VarChar(20) // valid | revoked
   overall    Decimal  @db.Decimal(5, 2)
+  /// { dimensions: [{ key, name, score }], quiz_average, evaluation_ids, personas }
+  details    Json     @default("{}")
   issued_at  DateTime @default(now()) @db.Timestamptz(6)
+  revoked_by String?  @db.Uuid
+  revoked_at DateTime? @db.Timestamptz(6)
 
   user    users    @relation(fields: [user_id], references: [id])
   program programs @relation(fields: [program_id], references: [id])
+
+  @@index([user_id, program_id])
 }
 
 // ── Daily sync approval queue ──────────────────────────────────────
@@ -407,9 +573,10 @@ model content_updates {
   url         String?
   change_type String    @db.VarChar(20) // new_page | new_feature | changed_fact | wording | removed
   summary     String?
-  /// Drafted chapter, flagged lesson/question ids, diff
+  /// { diff, classification, affected: { lessons, questions }, chapter, outgoing_chunk_ids, publish_on_approval, error }
   proposal    Json      @default("{}")
-  status      String    @default("pending") @db.VarChar(20) // pending | approved | rejected
+  /// superseded = a newer change to the same page replaced this pending item
+  status      String    @default("pending") @db.VarChar(20) // pending | approved | rejected | superseded
   reviewed_by String?   @db.Uuid
   reviewed_at DateTime? @db.Timestamptz(6)
   created_at  DateTime  @default(now()) @db.Timestamptz(6)

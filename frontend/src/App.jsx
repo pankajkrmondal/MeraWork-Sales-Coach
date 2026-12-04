@@ -6,6 +6,12 @@ import AppLayout from './layouts/AppLayout.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import NotFound from './pages/NotFound.jsx';
 import LearnerDashboard from './pages/learner/LearnerDashboard.jsx';
+import LessonPage from './pages/learner/LessonPage.jsx';
+import QuizPage from './pages/learner/QuizPage.jsx';
+import RoleplayHub from './pages/learner/RoleplayHub.jsx';
+import RoleplaySession from './pages/learner/RoleplaySession.jsx';
+import ReadinessPage from './pages/learner/ReadinessPage.jsx';
+import SignupPage from './pages/SignupPage.jsx';
 import AdminHome from './pages/admin/AdminHome.jsx';
 import TeamReadiness from './pages/manager/TeamReadiness.jsx';
 import VerifyCertificate from './pages/verify/VerifyCertificate.jsx';
@@ -29,6 +35,7 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/signup" element={<SignupPage />} />
       {/* Public: the certificate QR code opens this page */}
       <Route path="/verify/:code" element={<VerifyCertificate />} />
 
@@ -40,10 +47,15 @@ export default function App() {
         }
       >
         <Route path="/learn" element={<LearnerDashboard />} />
+        <Route path="/learn/lessons/:lessonId" element={<LessonPage />} />
+        <Route path="/learn/modules/:moduleId/quiz" element={<QuizPage />} />
+        <Route path="/learn/programs/:programId/roleplay" element={<RoleplayHub />} />
+        <Route path="/learn/roleplay/:sessionId" element={<RoleplaySession />} />
+        <Route path="/learn/programs/:programId/readiness" element={<ReadinessPage />} />
         <Route
           path="/manager"
           element={
-            <RequireAuth roles={[ROLES.SALES_MANAGER, ROLES.SUPER_ADMIN]}>
+            <RequireAuth roles={[ROLES.SALES_MANAGER, ROLES.PRODUCT_ADMIN, ROLES.SUPER_ADMIN]}>
               <TeamReadiness />
             </RequireAuth>
           }

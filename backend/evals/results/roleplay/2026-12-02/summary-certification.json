@@ -1,0 +1,85 @@
+[
+  {
+    "key": "cert-ceo-smb",
+    "level": "average",
+    "mode": "certification",
+    "outcome": "next_step",
+    "learnerTurns": 11,
+    "stages": [
+      "discovery",
+      "discovery",
+      "objections",
+      "objections",
+      "objections",
+      "pitch",
+      "pitch",
+      "discovery",
+      "objections",
+      "objections",
+      "close"
+    ],
+    "missingState": 0,
+    "unreadable": [],
+    "cost": 0.08259789999999997,
+    "usage": {
+      "input": 67805,
+      "cached": 46390
+    },
+    "file": "evals\\results\\roleplay\\2026-12-02\\cert-ceo-smb-certification-average.md"
+  },
+  {
+    "key": "cert-chro-enterprise",
+    "level": "average",
+    "mode": "certification",
+    "outcome": "next_step",
+    "learnerTurns": 11,
+    "stages": [
+      "discovery",
+      "discovery",
+      "objections",
+      "objections",
+      "objections",
+      "objections",
+      "objections",
+      "objections",
+      "objections",
+      "objections",
+      "close"
+    ],
+    "missingState": 0,
+    "unreadable": [],
+    "cost": 0.0879261,
+    "usage": {
+      "input": 68238,
+      "cached": 45090
+    },
+    "file": "evals\\results\\roleplay\\2026-12-02\\cert-chro-enterprise-certification-average.md"
+  },
+  {
+    "key": "cert-coo-midsize",
+    "level": "average",
+    "mode": "certification",
+    "outcome": "next_step",
+    "learnerTurns": 10,
+    "stages": [
+      "discovery",
+      "discovery",
+      "objections",
+      "objections",
+      "objections",
+      "objections",
+      "objections",
+      "objections",
+      "objections",
+      "close"
+    ],
+    "missingState": 0,
+    "unreadable": [],
+    "cost": 0.0719751,
+    "usage": {
+      "input": 57245,
+      "cached": 39924
+    },
+    "file": "evals\\results\\roleplay\\2026-12-02\\cert-coo-midsize-certification-average.md"
+  }
+]

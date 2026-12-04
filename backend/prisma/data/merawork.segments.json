@@ -1,0 +1,21 @@
+[
+  { "dimension": "need", "name": "Employee Monitoring", "url": "https://mera.work/solutions/employee-monitoring/" },
+  { "dimension": "need", "name": "Time Tracking", "url": "https://mera.work/solutions/time-tracking/" },
+  { "dimension": "need", "name": "Employee Productivity", "url": "https://mera.work/solutions/employee-productivity/" },
+  { "dimension": "team", "name": "Office Teams", "url": "https://mera.work/solutions/office-teams/" },
+  { "dimension": "team", "name": "Remote Teams", "url": "https://mera.work/solutions/remote-teams/" },
+  { "dimension": "team", "name": "Hybrid Teams", "url": "https://mera.work/solutions/hybrid-teams/" },
+  { "dimension": "industry", "name": "IT and Software", "url": "https://mera.work/solutions/it-and-software/" },
+  { "dimension": "industry", "name": "BPO and Support", "url": "https://mera.work/solutions/bpo-and-support/" },
+  { "dimension": "industry", "name": "Finance", "url": "https://mera.work/solutions/finance/" },
+  { "dimension": "industry", "name": "Healthcare", "url": "https://mera.work/solutions/healthcare/" },
+  { "dimension": "industry", "name": "Insurance", "url": "https://mera.work/solutions/insurance/" },
+  { "dimension": "industry", "name": "Agencies", "url": "https://mera.work/solutions/agencies/" },
+  { "dimension": "role", "name": "CEO", "url": "https://mera.work/solutions/ceo/" },
+  { "dimension": "role", "name": "CHRO", "url": "https://mera.work/solutions/chro/" },
+  { "dimension": "role", "name": "COO", "url": "https://mera.work/solutions/coo/" },
+  { "dimension": "role", "name": "CFO", "url": "https://mera.work/solutions/cfo/" },
+  { "dimension": "role", "name": "CIO/CTO", "url": "https://mera.work/solutions/cio-cto/" },
+  { "dimension": "size", "name": "SMBs", "url": "https://mera.work/solutions/smbs/" },
+  { "dimension": "size", "name": "Enterprise", "url": "https://mera.work/solutions/enterprise/" }
+]

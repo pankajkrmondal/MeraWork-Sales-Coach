@@ -45,10 +45,16 @@ export async function insertChunk({
 }
 
 /**
- * Hybrid search over published chunks of one product: top 25 by cosine distance
- * and top 25 by keyword rank (OR-matched), fused with RRF (k = 60).
+ * Hybrid search over one product's chunks: top 25 by cosine distance and top 25
+ * by keyword rank (OR-matched), fused with RRF (k = 60).
+ * @param {object} p
+ * @param {string[]} [p.statuses]  learner-facing callers keep the default ['published'];
+ *                                 admin tools and tests may include 'draft'
+ * @param {string[]} [p.segments]  only chunks tagged with any of these, e.g. ["industry:finance"]
  */
-export async function hybridSearch({ productId, query, queryVector, limit = 6 }) {
+export async function hybridSearch({ productId, query, queryVector, limit = 6, statuses = ['published'], segments = null }) {
+  const scope = `product_id = $3::uuid AND status = ANY($5::text[])
+                 AND ($6::text[] IS NULL OR metadata->'segments' ?| $6::text[])`;
   return prisma.$queryRawUnsafe(
     `WITH kw AS (
        SELECT replace(plainto_tsquery('english', $2)::text, ' & ', ' | ')::tsquery AS q
@@ -57,14 +63,14 @@ export async function hybridSearch({ productId, query, queryVector, limit = 6 })
        SELECT id, ROW_NUMBER() OVER (ORDER BY dist) AS rnk
        FROM (SELECT id, embedding <=> $1::vector AS dist
              FROM kb_chunks
-             WHERE product_id = $3::uuid AND status = 'published' AND embedding IS NOT NULL
+             WHERE ${scope} AND embedding IS NOT NULL
              ORDER BY dist LIMIT 25) v
      ),
      fts AS (
        SELECT id, ROW_NUMBER() OVER (ORDER BY rank DESC) AS rnk
        FROM (SELECT id, ts_rank_cd(tsv, kw.q) AS rank
              FROM kb_chunks, kw
-             WHERE product_id = $3::uuid AND status = 'published' AND tsv @@ kw.q
+             WHERE ${scope} AND tsv @@ kw.q
              ORDER BY rank DESC LIMIT 25) f
      )
      SELECT c.id, c.content, c.metadata,
@@ -78,13 +84,34 @@ export async function hybridSearch({ productId, query, queryVector, limit = 6 })
     query,
     productId,
     limit,
+    statuses,
+    segments?.length ? segments : null,
   );
 }
 
-/** Marks a source's current chunks superseded (kept, never deleted, for traceability). */
-export async function supersedeSourceChunks(sourceId) {
-  return prisma.$executeRawUnsafe(
-    `UPDATE kb_chunks SET status = 'superseded' WHERE source_id = $1::uuid AND status <> 'superseded'`,
+/**
+ * Marks a source's current chunks superseded (kept, never deleted, for
+ * traceability). With keepHashes, chunks whose text is still on the page keep
+ * their status (a published chunk stays published). Returns the superseded ids.
+ */
+export async function supersedeSourceChunks(sourceId, keepHashes = []) {
+  const rows = await prisma.$queryRawUnsafe(
+    `UPDATE kb_chunks SET status = 'superseded'
+     WHERE source_id = $1::uuid AND status <> 'superseded' AND NOT (content_hash = ANY($2::text[]))
+     RETURNING id`,
     sourceId,
+    keepHashes,
   );
+  return rows.map((r) => r.id);
+}
+
+/** Ids of a source's current chunks whose text is no longer on the page (what a re-index would supersede). */
+export async function outgoingChunkIds(sourceId, keepHashes = []) {
+  const rows = await prisma.$queryRawUnsafe(
+    `SELECT id FROM kb_chunks
+     WHERE source_id = $1::uuid AND status <> 'superseded' AND NOT (content_hash = ANY($2::text[]))`,
+    sourceId,
+    keepHashes,
+  );
+  return rows.map((r) => r.id);
 }

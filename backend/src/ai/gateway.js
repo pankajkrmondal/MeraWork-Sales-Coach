@@ -6,6 +6,7 @@
  *   3. checks the spending caps
  *   4. calls the model, with structured output when a zod schema is given
  *   5. validates the output with zod; on failure retries once on the same model
+ *      (not when the output was cut off at max_tokens: that would repeat)
  *   6. on provider errors retries with backoff, then falls back to the SAME-tier
  *      alternative only (never a dearer tier)
  *   7. logs tokens, cost, latency and status
@@ -20,7 +21,7 @@ import logger from '../config/logger.js';
 import { AI_ROUTES } from '../config/aiRoutes.js';
 import { hashValue } from '../utils/hash.js';
 import { parseModelJson } from '../utils/json.js';
-import { chatCompletion } from './openrouter.js';
+import { chatCompletion, chatCompletionStream } from './openrouter.js';
 import { assertWithinBudget } from './budget.js';
 import { getCached, setCached } from './cache.js';
 import { logUsage } from './usageLog.js';
@@ -95,7 +96,12 @@ export async function callAI({
       const started = Date.now();
       let result;
       try {
-        result = await chatCompletion({ model, system, messages, maxTokens: def.maxTokens, jsonSchema, schemaName });
+        result = await chatCompletion({
+          model, system, messages, maxTokens: def.maxTokens, jsonSchema, schemaName,
+          cacheSystem: !!def.promptCache, reasoningEffort: def.reasoningEffort || null,
+          // Long one-time authoring outputs need more than the default 120 s
+          signal: def.timeoutMs ? AbortSignal.timeout(def.timeoutMs) : undefined,
+        });
       } catch (err) {
         lastError = err;
         await logUsage({
@@ -142,7 +148,8 @@ export async function callAI({
           route, tier: def.tier, model, userId, promptVersion,
           usage: result.usage, latencyMs, status: 'invalid_output', error: invalidReason,
         });
-        if (!invalidRetried) {
+        // A cut-off output almost always repeats on retry: fail at once instead of paying twice
+        if (!invalidRetried && result.finishReason !== 'length') {
           invalidRetried = true;
           attempt -= 1; // one extra try on the same model, independent of provider retries
           continue;
@@ -161,5 +168,95 @@ export async function callAI({
     }
   }
 
+  throw lastError || new ProviderError(`All models failed for route ${route}`);
+}
+
+/**
+ * Streaming variant for free-text routes (Learning Assistant, roleplay), with the
+ * same rules as callAI: route lookup, cache (first-turn only for the assistant),
+ * caps, same-tier fallback, logging, and caching only successful answers.
+ * Fallback is possible only before any text reached the learner.
+ *
+ * @param {object} p  as callAI, without schema, plus:
+ * @param {(text: string) => void} p.onDelta  receives each piece of the answer
+ * @param {AbortSignal} [p.signal]            aborts when the learner disconnects
+ * @returns {Promise<{ text: string, model: string, cached: boolean, costUsd: number, cacheKey: string|null }>}
+ */
+export async function streamAI({
+  route,
+  system = '',
+  messages,
+  promptVersion = null,
+  userId = null,
+  conversationTurn,
+  cacheKeyParts = {},
+  onDelta,
+  signal,
+}) {
+  const def = AI_ROUTES[route];
+  if (!def) throw new Error(`Unknown AI route: ${route}`);
+  const models = modelsForTier(def.tier);
+
+  const useCache = def.cache === 'input' || (def.cache === 'first_turn' && conversationTurn === 1);
+  const cacheKey = useCache ? hashValue({ route, promptVersion, model: models[0], system, messages, cacheKeyParts }) : null;
+  if (cacheKey) {
+    const hit = await getCached(cacheKey);
+    if (hit) {
+      await logUsage({ route, tier: def.tier, model: hit.model, userId, promptVersion, status: 'cache_hit' });
+      onDelta?.(hit.response.text);
+      return { text: hit.response.text, model: hit.model, cached: true, costUsd: 0, cacheKey };
+    }
+  }
+
+  try {
+    await assertWithinBudget(route);
+  } catch (err) {
+    await logUsage({ route, tier: def.tier, model: models[0], userId, promptVersion, status: 'budget_blocked' });
+    throw err;
+  }
+
+  let lastError = null;
+  for (const model of models) {
+    const started = Date.now();
+    let result;
+    try {
+      result = await chatCompletionStream({
+        model, system, messages, maxTokens: def.maxTokens, onDelta,
+        cacheSystem: !!def.promptCache, reasoningEffort: def.reasoningEffort || null,
+        signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(def.timeoutMs || 120_000)]) : undefined,
+      });
+    } catch (err) {
+      lastError = err;
+      await logUsage({
+        route, tier: def.tier, model, userId, promptVersion,
+        latencyMs: Date.now() - started, status: 'provider_error', error: err.message,
+      });
+      if (err instanceof ProviderError && err.retryable && !err.started && !signal?.aborted) {
+        logger.warn(`AI route ${route}: ${model} failed before streaming, trying same-tier fallback`, { error: err.message });
+        continue;
+      }
+      throw err;
+    }
+
+    const latencyMs = Date.now() - started;
+    if (result.finishReason === 'content_filter' || result.finishReason === 'refusal') {
+      await logUsage({ route, tier: def.tier, model, userId, promptVersion, usage: result.usage, latencyMs, status: 'refused' });
+      throw new RefusedError();
+    }
+    if (!result.text.trim()) {
+      await logUsage({ route, tier: def.tier, model, userId, promptVersion, usage: result.usage, latencyMs, status: 'invalid_output', error: 'empty answer' });
+      throw new InvalidOutputError('empty answer');
+    }
+
+    const costUsd = await logUsage({
+      route, tier: def.tier, model: result.model, userId, promptVersion, usage: result.usage, latencyMs, status: 'ok',
+      error: result.finishReason === 'length' ? 'output cut off at max_tokens' : undefined,
+    });
+    // A cut-off answer is shown, but never cached
+    if (cacheKey && result.finishReason !== 'length') {
+      await setCached({ cacheKey, route, response: { data: result.text, text: result.text }, model: result.model, promptVersion });
+    }
+    return { text: result.text, model: result.model, cached: false, costUsd, cacheKey: result.finishReason !== 'length' ? cacheKey : null };
+  }
   throw lastError || new ProviderError(`All models failed for route ${route}`);
 }

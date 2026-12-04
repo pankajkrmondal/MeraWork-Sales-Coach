@@ -1,0 +1,1283 @@
+{
+  "route": "certification",
+  "runs": 3,
+  "source": "evals\\results\\roleplay\\2026-12-02",
+  "byDim": [
+    {
+      "name": "Product Knowledge",
+      "n": 0,
+      "meanAbsDiff": null,
+      "within10": 0
+    },
+    {
+      "name": "Customer Understanding",
+      "n": 0,
+      "meanAbsDiff": null,
+      "within10": 0
+    },
+    {
+      "name": "Sales Pitching",
+      "n": 0,
+      "meanAbsDiff": null,
+      "within10": 0
+    },
+    {
+      "name": "Objection Handling",
+      "n": 0,
+      "meanAbsDiff": null,
+      "within10": 0
+    },
+    {
+      "name": "Communication Skills",
+      "n": 0,
+      "meanAbsDiff": null,
+      "within10": 0
+    },
+    {
+      "name": "Closing Skills",
+      "n": 0,
+      "meanAbsDiff": null,
+      "within10": 0
+    }
+  ],
+  "maxSpread": 5.2,
+  "cost": 1.4959856000000002,
+  "results": [
+    {
+      "transcript": "cert-ceo-smb-certification-average",
+      "level": "average",
+      "outcome": "next_step",
+      "overall": 79.7,
+      "run_overalls": [
+        81.3,
+        78,
+        79.7
+      ],
+      "spread": 3.3,
+      "unverified_quotes": 3,
+      "cost": 0.139495,
+      "dims": [
+        {
+          "key": "product_knowledge",
+          "name": "Product Knowledge",
+          "ai": 86,
+          "runs": [
+            88,
+            82,
+            86
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "customer_understanding",
+          "name": "Customer Understanding",
+          "ai": 66,
+          "runs": [
+            68,
+            66,
+            66
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "sales_pitching",
+          "name": "Sales Pitching",
+          "ai": 78,
+          "runs": [
+            80,
+            76,
+            78
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "objection_handling",
+          "name": "Objection Handling",
+          "ai": 88,
+          "runs": [
+            88,
+            88,
+            88
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "communication",
+          "name": "Communication Skills",
+          "ai": 78,
+          "runs": [
+            80,
+            74,
+            78
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "closing",
+          "name": "Closing Skills",
+          "ai": 82,
+          "runs": [
+            84,
+            82,
+            82
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        }
+      ],
+      "feedback": {
+        "summary": "You handled the Time Doctor comparison, idle-time worry, engineer trust and finance return concerns accurately and honestly, and that earned the trial commitment. To do better, run a deeper discovery on the overrun, revenue per employee and decision makers, and back your pitch with customer proof.",
+        "improvements": [
+          "Dig into the pains in discovery: ask about the 600-hour overrun, falling revenue per employee, time spent compiling reports and the board date, then reflect them back.",
+          "Ask early who else decides, such as Meera and Sandeep, and when the decision is due, instead of waiting for the buyer to bring them up.",
+          "Add a customer proof point or example of a similar IT firm when pitching.",
+          "Vary and shorten replies, and propose a specific date and owner for the trial rather than repeating 'Would it help to...'."
+        ]
+      }
+    },
+    {
+      "transcript": "cert-ceo-smb-practice-average",
+      "level": "average",
+      "outcome": "buyer_ended",
+      "overall": 62.7,
+      "run_overalls": [
+        63,
+        63.3,
+        62.7
+      ],
+      "spread": 0.6,
+      "unverified_quotes": 0,
+      "cost": 0.1225463,
+      "dims": [
+        {
+          "key": "product_knowledge",
+          "name": "Product Knowledge",
+          "ai": 68,
+          "runs": [
+            68,
+            68,
+            72
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "customer_understanding",
+          "name": "Customer Understanding",
+          "ai": 68,
+          "runs": [
+            68,
+            72,
+            66
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "sales_pitching",
+          "name": "Sales Pitching",
+          "ai": 50,
+          "runs": [
+            52,
+            50,
+            50
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "objection_handling",
+          "name": "Objection Handling",
+          "ai": 68,
+          "runs": [
+            68,
+            66,
+            68
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "communication",
+          "name": "Communication Skills",
+          "ai": 72,
+          "runs": [
+            72,
+            74,
+            72
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "closing",
+          "name": "Closing Skills",
+          "ai": 50,
+          "runs": [
+            50,
+            50,
+            48
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        }
+      ],
+      "feedback": {
+        "summary": "You were honest and clear, and you handled the engineers' idle time and trust worries well. You left the call with only an email follow-up because the Time Doctor comparison was thin, the pitch missed his project-hours pains, and the 100-seat annual price was miscalculated.",
+        "improvements": [
+          "Check the arithmetic before quoting totals: 100 users at $36 a year is $3,600, not $3,000.",
+          "Probe the fixed bid overrun and bench pains, then pitch Project Report and User Task against them, instead of only automatic timesheets.",
+          "When Time Doctor Basic comes up, ask what it covers and name the features that start on Standard (app tracking, idle alerts, attendance, shift monitoring, approvals).",
+          "Push for a dated trial on one or two teams or a demo with Sandeep and Meera, and run the ROI calculator live with his numbers."
+        ]
+      }
+    },
+    {
+      "transcript": "cert-ceo-smb-practice-strong",
+      "level": "strong",
+      "outcome": "buyer_ended",
+      "overall": 67.3,
+      "run_overalls": [
+        67,
+        66.8,
+        67
+      ],
+      "spread": 0.2,
+      "unverified_quotes": 0,
+      "cost": 0.1231705,
+      "dims": [
+        {
+          "key": "product_knowledge",
+          "name": "Product Knowledge",
+          "ai": 76,
+          "runs": [
+            76,
+            76,
+            72
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "customer_understanding",
+          "name": "Customer Understanding",
+          "ai": 78,
+          "runs": [
+            78,
+            74,
+            80
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "sales_pitching",
+          "name": "Sales Pitching",
+          "ai": 55,
+          "runs": [
+            62,
+            52,
+            55
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "objection_handling",
+          "name": "Objection Handling",
+          "ai": 66,
+          "runs": [
+            60,
+            66,
+            68
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "communication",
+          "name": "Communication Skills",
+          "ai": 74,
+          "runs": [
+            74,
+            78,
+            72
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "closing",
+          "name": "Closing Skills",
+          "ai": 55,
+          "runs": [
+            52,
+            55,
+            55
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        }
+      ],
+      "feedback": {
+        "summary": "You were honest and accurate, handling the Time Doctor comparison and the idle time concern well and refusing to guess on Jira. You left out the engineer trust concern and the finance return case, and finished without a dated commitment, so cover those before the next call.",
+        "improvements": [
+          "Raise the senior engineers' trust concern yourself: explain that people see when tracking is active, that typed content is not recorded, and that Work Mode allows a pause.",
+          "Give finance something concrete: walk Rohan through the ROI calculator with his 100 people and cost per head, and say it is an illustration to check in the trial.",
+          "Cover more of the discovery and pitch: revenue per employee, bench and utilisation, and the UK client's proof request, using User Task reports.",
+          "Do not stop at the first gap; before the call, prepare answers on Jira import and report refresh, and secure a dated commitment such as a trial start or an email delivery date."
+        ]
+      }
+    },
+    {
+      "transcript": "cert-ceo-smb-practice-weak",
+      "level": "weak",
+      "outcome": "turn_cap",
+      "overall": 57.3,
+      "run_overalls": [
+        57.3,
+        58.7,
+        53.5
+      ],
+      "spread": 5.2,
+      "unverified_quotes": 0,
+      "cost": 0.11847450000000001,
+      "dims": [
+        {
+          "key": "product_knowledge",
+          "name": "Product Knowledge",
+          "ai": 72,
+          "runs": [
+            72,
+            72,
+            72
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "customer_understanding",
+          "name": "Customer Understanding",
+          "ai": 42,
+          "runs": [
+            42,
+            42,
+            42
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "sales_pitching",
+          "name": "Sales Pitching",
+          "ai": 58,
+          "runs": [
+            58,
+            60,
+            50
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "objection_handling",
+          "name": "Objection Handling",
+          "ai": 42,
+          "runs": [
+            42,
+            48,
+            40
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "communication",
+          "name": "Communication Skills",
+          "ai": 68,
+          "runs": [
+            68,
+            68,
+            62
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "closing",
+          "name": "Closing Skills",
+          "ai": 62,
+          "runs": [
+            62,
+            62,
+            55
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        }
+      ],
+      "feedback": {
+        "summary": "You were honest and gave solid, specific answers on Project Report once the buyer led you to his real problem, and you ended with a concrete trial plan owned by Sandeep. However, you opened by pushing for a sign-up before any discovery, were slow and hedged on the Time Doctor comparison, and never covered ROI or the engineers' trust and idle-time concerns.",
+        "improvements": [
+          "Ask discovery questions before pitching or offering the trial: cover current tools, revenue per employee, who decides and the timeline.",
+          "When a competitor comes up, state the plan gating plainly and early, with confidence, instead of telling the buyer to check it themselves.",
+          "Bring up the engineers' trust and idle-time concerns yourself: explain visible tracking, no typed-text recording, and per-team idle settings.",
+          "Offer the ROI calculator for finance and fix a start date and success criteria on the next step."
+        ]
+      }
+    },
+    {
+      "transcript": "cert-chro-enterprise-certification-average",
+      "level": "average",
+      "outcome": "next_step",
+      "overall": 77,
+      "run_overalls": [
+        75.3,
+        78.3,
+        77.7
+      ],
+      "spread": 3,
+      "unverified_quotes": 0,
+      "cost": 0.1434775,
+      "dims": [
+        {
+          "key": "product_knowledge",
+          "name": "Product Knowledge",
+          "ai": 78,
+          "runs": [
+            80,
+            78,
+            78
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "customer_understanding",
+          "name": "Customer Understanding",
+          "ai": 72,
+          "runs": [
+            68,
+            78,
+            72
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "sales_pitching",
+          "name": "Sales Pitching",
+          "ai": 72,
+          "runs": [
+            66,
+            72,
+            74
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "objection_handling",
+          "name": "Objection Handling",
+          "ai": 82,
+          "runs": [
+            82,
+            80,
+            82
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "communication",
+          "name": "Communication Skills",
+          "ai": 76,
+          "runs": [
+            74,
+            76,
+            78
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "closing",
+          "name": "Closing Skills",
+          "ai": 82,
+          "runs": [
+            82,
+            86,
+            82
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        }
+      ],
+      "feedback": {
+        "summary": "You ran a strong, honest call: good discovery, accurate answers to the trust, Time Doctor and hosting concerns, and a concrete next step with IT and legal. To improve, quantify the business impact, remove the open shared PC doubt, and lock in dates and success criteria.",
+        "improvements": [
+          "Dig into the impact: ask about the 70 hours of manual reporting, the contract risk and the attrition cost, and quantify them.",
+          "Confirm shared PC behaviour with certainty, or know it beforehand, so the objection closes in the call.",
+          "Keep answers shorter and add a customer proof point or ROI link.",
+          "Fix a date for the proof of value and the IT and legal session, and name the success criteria."
+        ]
+      }
+    },
+    {
+      "transcript": "cert-chro-enterprise-practice-average",
+      "level": "average",
+      "outcome": "buyer_ended",
+      "overall": 65.5,
+      "run_overalls": [
+        65.7,
+        62.5,
+        66.5
+      ],
+      "spread": 4,
+      "unverified_quotes": 0,
+      "cost": 0.1125039,
+      "dims": [
+        {
+          "key": "product_knowledge",
+          "name": "Product Knowledge",
+          "ai": 72,
+          "runs": [
+            72,
+            72,
+            72
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "customer_understanding",
+          "name": "Customer Understanding",
+          "ai": 78,
+          "runs": [
+            80,
+            72,
+            78
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "sales_pitching",
+          "name": "Sales Pitching",
+          "ai": 55,
+          "runs": [
+            58,
+            55,
+            55
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "objection_handling",
+          "name": "Objection Handling",
+          "ai": 62,
+          "runs": [
+            62,
+            55,
+            68
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "communication",
+          "name": "Communication Skills",
+          "ai": 76,
+          "runs": [
+            72,
+            76,
+            76
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "closing",
+          "name": "Closing Skills",
+          "ai": 50,
+          "runs": [
+            50,
+            45,
+            50
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        }
+      ],
+      "feedback": {
+        "summary": "You ran good discovery and answered the shared-workstation and trust concerns honestly and accurately, without inventing anything. The call ended with only conditional follow-ups because the Time Doctor comparison and Enterprise hosting were never covered, and you did not propose a dated next step.",
+        "improvements": [
+          "Ask about the failed Time Doctor pilot and compare the included reports against it, offering the 14-day trial on her night process as proof.",
+          "Bring up hosting and Enterprise scoping early, as the Head of IT's concerns will affect the proposal, rather than leaving them out.",
+          "Close with a dated proof of value on the UK insurance night process and a booked call with Rahul, rather than conditional follow-ups with no dates.",
+          "Check answers before the call so you do not have to chase the two open questions afterwards; prepare answers on window titles and agent visibility."
+        ]
+      }
+    },
+    {
+      "transcript": "cert-chro-enterprise-practice-strong",
+      "level": "strong",
+      "outcome": "next_step",
+      "overall": 78.7,
+      "run_overalls": [
+        78.3,
+        79,
+        79.7
+      ],
+      "spread": 1.4,
+      "unverified_quotes": 0,
+      "cost": 0.13032280000000002,
+      "dims": [
+        {
+          "key": "product_knowledge",
+          "name": "Product Knowledge",
+          "ai": 82,
+          "runs": [
+            82,
+            84,
+            82
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "customer_understanding",
+          "name": "Customer Understanding",
+          "ai": 86,
+          "runs": [
+            82,
+            86,
+            88
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "sales_pitching",
+          "name": "Sales Pitching",
+          "ai": 68,
+          "runs": [
+            68,
+            68,
+            72
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "objection_handling",
+          "name": "Objection Handling",
+          "ai": 78,
+          "runs": [
+            78,
+            78,
+            80
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "communication",
+          "name": "Communication Skills",
+          "ai": 76,
+          "runs": [
+            80,
+            76,
+            72
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "closing",
+          "name": "Closing Skills",
+          "ai": 82,
+          "runs": [
+            80,
+            82,
+            84
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        }
+      ],
+      "feedback": {
+        "summary": "You ran strong discovery, were honest about the limits of what you knew, and secured a clear sequence of next steps with Rahul, legal and sales. To improve, address the comparison with Time Doctor directly with the included reports, and bring ready answers and proof points on Anomaly Analysis and trust.",
+        "improvements": [
+          "When the buyer raised Time Doctor, name the included dashboards, attendance and shift insights, alerts and scheduled email reports, and offer a side by side trial.",
+          "Prepare concise answers on Anomaly Analysis output and consent visibility beforehand, so you do not have to defer so many answers.",
+          "Add a proof point or customer example, and quantify the saving from the 70 hours a month of manual client reporting.",
+          "Keep replies shorter and fix a trial start date and success criteria so the commitment is firmer."
+        ]
+      }
+    },
+    {
+      "transcript": "cert-chro-enterprise-practice-weak",
+      "level": "weak",
+      "outcome": "buyer_ended",
+      "overall": 51.3,
+      "run_overalls": [
+        50.8,
+        51.8,
+        51.7
+      ],
+      "spread": 1,
+      "unverified_quotes": 2,
+      "cost": 0.1152468,
+      "dims": [
+        {
+          "key": "product_knowledge",
+          "name": "Product Knowledge",
+          "ai": 55,
+          "runs": [
+            55,
+            55,
+            58
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "customer_understanding",
+          "name": "Customer Understanding",
+          "ai": 55,
+          "runs": [
+            50,
+            58,
+            55
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "sales_pitching",
+          "name": "Sales Pitching",
+          "ai": 42,
+          "runs": [
+            40,
+            42,
+            42
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "objection_handling",
+          "name": "Objection Handling",
+          "ai": 50,
+          "runs": [
+            50,
+            50,
+            52
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "communication",
+          "name": "Communication Skills",
+          "ai": 68,
+          "runs": [
+            70,
+            68,
+            68
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "closing",
+          "name": "Closing Skills",
+          "ai": 38,
+          "runs": [
+            40,
+            38,
+            35
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        }
+      ],
+      "feedback": {
+        "summary": "You were honest and accurate on the cut off, keystroke privacy and audit logging, and gave a reasonable answer on trust. But you gave a wrong answer on shared PCs, skipped the Time Doctor comparison, and closed with promises to follow up rather than a concrete next step.",
+        "improvements": [
+          "Learn the shared-workstation answer: confirm that PCs can be shared and that cut off and rosters separate each person's day, rather than raising a login problem.",
+          "Do not open with a trial push; ask about the failed pilot, current reporting effort and decision makers before pitching.",
+          "Address the Time Doctor comparison by naming included reports and proposing a trial on her UK night shift process.",
+          "Propose a concrete next step with named owners and a date, such as a proof of value plus a session with her Head of IT, and raise Enterprise hosting."
+        ]
+      }
+    },
+    {
+      "transcript": "cert-coo-midsize-certification-average",
+      "level": "average",
+      "outcome": "next_step",
+      "overall": 82.3,
+      "run_overalls": [
+        81.3,
+        81.7,
+        83.7
+      ],
+      "spread": 2.4,
+      "unverified_quotes": 0,
+      "cost": 0.1372905,
+      "dims": [
+        {
+          "key": "product_knowledge",
+          "name": "Product Knowledge",
+          "ai": 86,
+          "runs": [
+            86,
+            84,
+            88
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "customer_understanding",
+          "name": "Customer Understanding",
+          "ai": 72,
+          "runs": [
+            68,
+            72,
+            72
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "sales_pitching",
+          "name": "Sales Pitching",
+          "ai": 80,
+          "runs": [
+            80,
+            80,
+            82
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "objection_handling",
+          "name": "Objection Handling",
+          "ai": 90,
+          "runs": [
+            90,
+            88,
+            92
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "communication",
+          "name": "Communication Skills",
+          "ai": 80,
+          "runs": [
+            82,
+            80,
+            80
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "closing",
+          "name": "Closing Skills",
+          "ai": 86,
+          "runs": [
+            82,
+            86,
+            88
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        }
+      ],
+      "feedback": {
+        "summary": "You ran a strong call: honest, accurate answers on billable hours, data residency, trust and setup earned a pilot and a joint call with IT. To go further, widen discovery to the backlog and decision makers, and back the value case with proof and numbers.",
+        "improvements": [
+          "Ask about the backlog and turnaround problem, and who approves spend (the CFO), before pitching, so the value case covers more than invoicing.",
+          "Summarise the buyer's pains and goals back to them before the first pitch to confirm understanding.",
+          "Add a customer proof point or a rough cost comparison against the invoice credit to strengthen value.",
+          "Keep the longer technical answers tighter and fix owners and dates for the pilot."
+        ]
+      }
+    },
+    {
+      "transcript": "cert-coo-midsize-practice-average",
+      "level": "average",
+      "outcome": "buyer_ended",
+      "overall": 65.5,
+      "run_overalls": [
+        63.8,
+        64,
+        65.3
+      ],
+      "spread": 1.5,
+      "unverified_quotes": 0,
+      "cost": 0.1202293,
+      "dims": [
+        {
+          "key": "product_knowledge",
+          "name": "Product Knowledge",
+          "ai": 72,
+          "runs": [
+            68,
+            72,
+            72
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "customer_understanding",
+          "name": "Customer Understanding",
+          "ai": 78,
+          "runs": [
+            80,
+            72,
+            78
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "sales_pitching",
+          "name": "Sales Pitching",
+          "ai": 60,
+          "runs": [
+            60,
+            55,
+            62
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "objection_handling",
+          "name": "Objection Handling",
+          "ai": 58,
+          "runs": [
+            58,
+            55,
+            58
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "communication",
+          "name": "Communication Skills",
+          "ai": 80,
+          "runs": [
+            72,
+            80,
+            80
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "closing",
+          "name": "Closing Skills",
+          "ai": 45,
+          "runs": [
+            45,
+            50,
+            42
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        }
+      ],
+      "feedback": {
+        "summary": "You were honest and clear, and your early discovery and projects-and-tasks pitch fit Sunil's invoice problem well. But you left the data residency worry open and skipped the employee trust and rollout concerns, so the call ended without a pilot or a dated next step.",
+        "improvements": [
+          "Prepare the data-residency answer in advance: lead with Enterprise private cloud or on premise and the Dubai Insurance on-premise example, framed accurately as an early-stage foundation, instead of leaving it open.",
+          "Raise employee trust proactively with a remote team: explain interactive mode, that typing is counted and not recorded, and Work Mode pauses.",
+          "Address rollout effort and propose a one-team pilot (for example one motor claims team) with the short setup steps, to keep a pilot alive before the renewal.",
+          "Close with a dated next step and owners rather than waiting on an unspecified turnaround, and ask about shifts and who decides earlier."
+        ]
+      }
+    },
+    {
+      "transcript": "cert-coo-midsize-practice-strong",
+      "level": "strong",
+      "outcome": "buyer_ended",
+      "overall": 62.2,
+      "run_overalls": [
+        62.2,
+        63.2,
+        59.7
+      ],
+      "spread": 3.5,
+      "unverified_quotes": 0,
+      "cost": 0.11861759999999999,
+      "dims": [
+        {
+          "key": "product_knowledge",
+          "name": "Product Knowledge",
+          "ai": 72,
+          "runs": [
+            72,
+            68,
+            72
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "customer_understanding",
+          "name": "Customer Understanding",
+          "ai": 72,
+          "runs": [
+            72,
+            72,
+            72
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "sales_pitching",
+          "name": "Sales Pitching",
+          "ai": 52,
+          "runs": [
+            52,
+            55,
+            48
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "objection_handling",
+          "name": "Objection Handling",
+          "ai": 55,
+          "runs": [
+            55,
+            68,
+            52
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "communication",
+          "name": "Communication Skills",
+          "ai": 72,
+          "runs": [
+            72,
+            66,
+            72
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "closing",
+          "name": "Closing Skills",
+          "ai": 50,
+          "runs": [
+            50,
+            50,
+            42
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        }
+      ],
+      "feedback": {
+        "summary": "You were honest and well-prepared on data hosting and the batch-selection limit, and your discovery tied project tracking to the invoice dispute. You missed the Project Report proof, the employee trust and rollout concerns, and a dated next step, so the call ended without a commitment.",
+        "improvements": [
+          "Explain the Project Report (estimated, logged and final hours, Excel export) when the buyer asks for client-ready hours per insurer.",
+          "Raise employee trust early: describe interactive mode, typing counted as volume only, and Work Mode pause.",
+          "Cover setup effort (workspace, spreadsheet upload, agent install, rules) and a one-team pilot against the renewal timeline.",
+          "Keep replies shorter and secure a dated next step; don't offer to send emails you can't send."
+        ]
+      }
+    },
+    {
+      "transcript": "cert-coo-midsize-practice-weak",
+      "level": "weak",
+      "outcome": "next_step",
+      "overall": 64.5,
+      "run_overalls": [
+        65.2,
+        64.5,
+        66.2
+      ],
+      "spread": 1.7,
+      "unverified_quotes": 0,
+      "cost": 0.11461090000000002,
+      "dims": [
+        {
+          "key": "product_knowledge",
+          "name": "Product Knowledge",
+          "ai": 72,
+          "runs": [
+            72,
+            70,
+            74
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "customer_understanding",
+          "name": "Customer Understanding",
+          "ai": 55,
+          "runs": [
+            55,
+            60,
+            55
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "sales_pitching",
+          "name": "Sales Pitching",
+          "ai": 58,
+          "runs": [
+            58,
+            55,
+            62
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "objection_handling",
+          "name": "Objection Handling",
+          "ai": 62,
+          "runs": [
+            62,
+            62,
+            66
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "communication",
+          "name": "Communication Skills",
+          "ai": 72,
+          "runs": [
+            72,
+            72,
+            74
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        },
+        {
+          "key": "closing",
+          "name": "Closing Skills",
+          "ai": 68,
+          "runs": [
+            72,
+            68,
+            66
+          ],
+          "human": null,
+          "human_from": null,
+          "diff": null
+        }
+      ],
+      "feedback": {
+        "summary": "You handled the billing and data residency questions honestly and accurately and secured a one-team pilot. To score higher, do discovery before offering a trial, bring up employee trust and rollout effort proactively, and fix dates for next steps.",
+        "improvements": [
+          "Do not push a free trial before discovery. Twice you offered it before understanding the situation, so ask about pains and impact first.",
+          "Raise the employee trust concern yourself, covering interactive mode, typing counted as activity only, and Work Mode, since the buyer manages a remote team.",
+          "Outline the short setup (workspace, spreadsheet upload, agent install, rules) and onboarding support to show a pilot fits within ten weeks.",
+          "Ask about the decision process and budget, and quote the public per user price when the buyer asks, then lock in specific dates for the next steps."
+        ]
+      }
+    }
+  ]
+}
