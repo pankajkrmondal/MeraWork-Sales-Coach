@@ -11,6 +11,7 @@ import { enqueue, jobStatus } from '../queues/enqueue.js';
 import { sha256 } from '../utils/hash.js';
 import * as pool from '../services/quiz/questionPool.service.js';
 import * as revisions from '../services/course/lessonRevision.service.js';
+import * as academy from '../services/course/academy.service.js';
 import { approveLesson as approveLessonService, approveOutline as approveOutlineService, publishModule as publishModuleService } from '../services/course/courseState.service.js';
 
 const GENERATE_JOB = { attempts: 1 }; // the gateway already retries provider errors
@@ -263,6 +264,24 @@ export const setQuestionStatus = catchAsync(async (req, res) => {
     data: status === 'verified' ? { status, approved_by: req.user.id, approved_at: new Date() } : { status },
   });
   res.json({ success: true, question: updated });
+});
+
+// ── Build academy (G3a) ───────────────────────────────────────────────
+
+/** What Build academy would do now, what waits for a person, the last run and today's budget. */
+export const getAcademy = catchAsync(async (req, res) => {
+  const program = await programInOrg(req.params.programId, req.user.organization_id);
+  res.json({ success: true, ...(await academy.academyStatus(program)) });
+});
+
+export const startAcademy = catchAsync(async (req, res) => {
+  const program = await programInOrg(req.params.programId, req.user.organization_id);
+  res.status(202).json({ success: true, ...(await academy.startAcademy({ program, user: req.user })) });
+});
+
+export const stopAcademy = catchAsync(async (req, res) => {
+  const program = await programInOrg(req.params.programId, req.user.organization_id);
+  res.json({ success: true, ...(await academy.stopAcademy({ program })) });
 });
 
 export const getJob = catchAsync(async (req, res) => {

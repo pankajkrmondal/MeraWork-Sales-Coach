@@ -10,6 +10,8 @@ import dayjs from 'dayjs';
 import api, { errorMessage } from '../../services/api.js';
 import { BAND, DimensionRow, scoreColor } from '../../components/Scorecard.jsx';
 import { downloadCertificate } from '../learner/ReadinessPage.jsx';
+import { useAuth } from '../../context/AuthContext.jsx';
+import { ROLES } from '../../constants/roles.js';
 
 const SHORT = {
   product_knowledge: 'Product',
@@ -91,20 +93,28 @@ function LearnerDrawer({ programId, learnerId, onClose }) {
 
 /** Team readiness (doc 09 step 6.4, doc 02 module 8): progress, six-skill scores, skill gaps, certification. */
 export default function TeamReadiness() {
+  const { user } = useAuth();
   const [programId, setProgramId] = useState(null);
+  const [teamId, setTeamId] = useState(null);
   const [learnerId, setLearnerId] = useState(null);
   const { data: programs } = useQuery({
     queryKey: ['manager-programs'],
     queryFn: () => api.get('/manager/programs').then((r) => r.data.programs),
   });
+  // Teams to filter by: a sales manager's own teams, or every team of the company (G1)
+  const { data: teams } = useQuery({
+    queryKey: ['manager-teams'],
+    queryFn: () => api.get('/manager/teams').then((r) => r.data.teams),
+  });
   useEffect(() => {
     if (!programId && programs?.length) setProgramId(programs[0].id);
   }, [programs, programId]);
   const { data, isLoading, error } = useQuery({
-    queryKey: ['manager-team', programId],
-    queryFn: () => api.get(`/manager/programs/${programId}/team`).then((r) => r.data),
+    queryKey: ['manager-team', programId, teamId],
+    queryFn: () => api.get(`/manager/programs/${programId}/team`, { params: teamId ? { teamId } : {} }).then((r) => r.data),
     enabled: !!programId,
   });
+  const isSalesManager = user.role === ROLES.SALES_MANAGER;
 
   const passMark = data?.passMark || 80;
   const columns = [
@@ -146,10 +156,28 @@ export default function TeamReadiness() {
         title="Team"
         accent="readiness"
         subtitle="Progress, six-skill scores and certification for everyone on your team. Click a learner to see their calls."
-        extra={programs?.length > 1 && (
-          <Select size="large" value={programId} onChange={setProgramId} style={{ minWidth: 260 }} options={programs.map((p) => ({ value: p.id, label: p.name }))} />
+        extra={(programs?.length > 1 || teams?.length > 0) && (
+          <Space wrap>
+            {teams?.length > 0 && (
+              <Select
+                size="large"
+                allowClear
+                value={teamId}
+                onChange={(v) => setTeamId(v ?? null)}
+                placeholder={isSalesManager ? 'All my teams' : 'All learners'}
+                style={{ minWidth: 200 }}
+                options={teams.map((t) => ({ value: t.id, label: t.name }))}
+              />
+            )}
+            {programs?.length > 1 && (
+              <Select size="large" value={programId} onChange={setProgramId} style={{ minWidth: 260 }} options={programs.map((p) => ({ value: p.id, label: p.name }))} />
+            )}
+          </Space>
         )}
       />
+      {isSalesManager && teams && teams.length === 0 && (
+        <Alert type="info" showIcon style={{ marginBottom: 16 }} message="You do not manage a team yet. Ask your Company Admin to add you as a manager of a team." />
+      )}
       {error && <Alert type="error" showIcon message={errorMessage(error)} />}
       {isLoading && <Spin />}
       {data && (

@@ -82,7 +82,7 @@ export async function askAssistant({ user, programId, moduleId = null, threadId 
   const sources = [...lessonSources, ...pageSources];
   onMeta?.({ threadId: thread, sources });
 
-  const facts = loadProductData((await prisma.products.findUnique({ where: { id: view.program.product.id } })).slug, 'product', {});
+  const facts = loadProductData(await prisma.products.findUnique({ where: { id: view.program.product.id } }), 'product', {});
   const prompt = loadPrompt(PROMPT.name, PROMPT.version);
   const system = renderPrompt(prompt.text, {
     program_name: view.program.name,

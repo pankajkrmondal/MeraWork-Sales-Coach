@@ -1,8 +1,8 @@
 import { Avatar, Dropdown, Tag } from 'antd';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { BookOutlined, TeamOutlined, SettingOutlined, LogoutOutlined, DownOutlined } from '@ant-design/icons';
+import { BookOutlined, TeamOutlined, SettingOutlined, LogoutOutlined, DownOutlined, KeyOutlined } from '@ant-design/icons';
 import { useAuth } from '../context/AuthContext.jsx';
-import { ROLES } from '../constants/roles.js';
+import { ADMIN_ROLES, REVIEW_ROLES, roleLabel } from '../constants/roles.js';
 import { Brand } from '../components/ui.jsx';
 
 const initials = (name = '') =>
@@ -18,20 +18,22 @@ export default function AppLayout() {
   const navigate = useNavigate();
 
   const items = [{ to: '/learn', icon: <BookOutlined />, label: 'Learn' }];
-  if ([ROLES.SALES_MANAGER, ROLES.PRODUCT_ADMIN, ROLES.SUPER_ADMIN].includes(user.role)) {
+  if (REVIEW_ROLES.includes(user.role)) {
     items.push({ to: '/manager', icon: <TeamOutlined />, label: 'Team' });
   }
-  if ([ROLES.SUPER_ADMIN, ROLES.PRODUCT_ADMIN].includes(user.role)) {
+  if (ADMIN_ROLES.includes(user.role)) {
     items.push({ to: '/admin', icon: <SettingOutlined />, label: 'Admin' });
   }
 
   const menu = {
     items: [
-      { key: 'who', disabled: true, label: <span style={{ color: '#6E6A8A' }}>{user.email}</span> },
+      { key: 'who', disabled: true, label: <span style={{ color: '#6E6A8A' }}>{user.email}{user.organization?.name ? ` · ${user.organization.name}` : ''}</span> },
       { type: 'divider' },
+      { key: 'password', icon: <KeyOutlined />, label: 'Change password' },
       { key: 'logout', icon: <LogoutOutlined />, label: 'Log out', danger: true },
     ],
     onClick: ({ key }) => {
+      if (key === 'password') navigate('/change-password');
       if (key === 'logout') {
         logout();
         navigate('/login');
@@ -59,7 +61,7 @@ export default function AppLayout() {
             </Avatar>
             <div className="mw-user-meta">
               <div className="mw-user-name">{user.name}</div>
-              <div className="mw-user-role">{String(user.role || '').replace(/_/g, ' ')}</div>
+              <div className="mw-user-role">{roleLabel(user.role)}</div>
             </div>
             <DownOutlined style={{ fontSize: 11, color: '#6E6A8A', marginRight: 6 }} />
           </div>

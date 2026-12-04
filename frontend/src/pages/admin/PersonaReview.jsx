@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import dayjs from 'dayjs';
 import api, { errorMessage } from '../../services/api.js';
+import { useAdminProduct } from './AdminProduct.jsx';
 
 const STATUS_COLOR = { draft: 'gold', approved: 'green', retired: 'default', auto: 'blue' };
 const STATUS_HELP = { auto: 'learner practice buyer' };
@@ -201,11 +202,7 @@ export default function PersonaReview() {
   const { message } = App.useApp();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { data: products } = useQuery({
-    queryKey: ['admin-products'],
-    queryFn: () => api.get('/admin/products').then((r) => r.data.products),
-  });
-  const productId = products?.[0]?.id;
+  const { productId } = useAdminProduct();
   const [filter, setFilter] = useState('listed');
   const [building, setBuilding] = useState(false);
   const [editing, setEditing] = useState(null);

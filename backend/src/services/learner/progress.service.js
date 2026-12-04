@@ -8,8 +8,9 @@
  * published module unlocked, so they can preview the course.
  */
 import prisma from '../../config/database.js';
-import { ADMIN_ROLES } from '../../config/roles.js';
+import { ROLES } from '../../config/roles.js';
 import AppError from '../../utils/AppError.js';
+import { canAccessProduct, isOrgAdmin } from '../users/policy.js';
 
 /**
  * Pure lock and completion rules.
@@ -35,13 +36,22 @@ export function computeModuleStates(modules, { completedLessonIds, quizModuleIds
   });
 }
 
-const isAdmin = (user) => ADMIN_ROLES.includes(user.role);
+/**
+ * Admin of this program's product (G1): organisation admins for every product of their
+ * organisation, product managers for their assigned products. Admins preview the course
+ * unlocked and without enrolment; their roleplays are previews.
+ */
+export function isProgramAdmin(user, program) {
+  return canAccessProduct(user, { id: program.product_id ?? program.product?.id, organization_id: program.organization_id });
+}
 
-/** Programs this user can learn: enrolled ones, or every program of the organisation for admins. */
+/** Programs this user can learn: enrolled ones, plus every program they administer. */
 export async function learnerPrograms(user) {
-  const where = isAdmin(user)
-    ? { organization_id: user.organization_id }
-    : { organization_id: user.organization_id, enrollments: { some: { user_id: user.id } } };
+  const enrolled = { enrollments: { some: { user_id: user.id } } };
+  let where;
+  if (isOrgAdmin(user)) where = { organization_id: user.organization_id };
+  else if (user.role === ROLES.PRODUCT_MANAGER) where = { organization_id: user.organization_id, OR: [enrolled, { product_id: { in: user.productIds || [] } }] };
+  else where = { organization_id: user.organization_id, ...enrolled };
   return prisma.programs.findMany({
     where,
     select: { id: true, name: true, type: true, settings: true, product: { select: { id: true, name: true } } },
@@ -55,7 +65,7 @@ async function assertProgramAccess(user, programId) {
     include: { product: { select: { id: true, name: true } } },
   });
   if (!program) throw new AppError('Course not found.', 404);
-  if (!isAdmin(user)) {
+  if (!isProgramAdmin(user, program)) {
     const enrolled = await prisma.enrollments.findUnique({ where: { user_id_program_id: { user_id: user.id, program_id: programId } } });
     if (!enrolled) throw new AppError('You are not enrolled in this course.', 403);
   }
@@ -86,11 +96,13 @@ export async function programView(user, programId) {
     quizModuleIds: new Set(quizRows.map((q) => q.module_id)),
     passedModuleIds: new Set(passedRows.map((p) => p.module_id)),
     strictOrder: program.settings?.strict_order !== false,
-    bypassLocks: isAdmin(user),
+    bypassLocks: isProgramAdmin(user, program),
   });
 
   return {
-    program: { id: program.id, name: program.name, product: program.product, settings: program.settings },
+    program: { id: program.id, name: program.name, product: program.product, settings: program.settings, organization_id: program.organization_id, product_id: program.product_id },
+    // Admin of this program's product: locks and approvals do not apply, roleplays are previews
+    isAdmin: isProgramAdmin(user, program),
     modules: modules.map((m, i) => ({
       id: m.id,
       sort_order: m.sort_order,

@@ -6,6 +6,7 @@ export const QUEUES = Object.freeze({
   WEBSITE_SYNC: 'website-sync',
   INGEST: 'ingest', // chunk + embed sources
   GENERATE: 'generate', // course outline, lessons, question pool (bulk, Tier 3)
+  ONBOARDING: 'onboarding', // G2: product setup steps run from Admin → Products
 });
 
 /** Defaults copied from the ATS resume queue: 3 attempts with exponential backoff. */

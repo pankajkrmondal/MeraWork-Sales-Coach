@@ -98,8 +98,8 @@ async function programContext(programId) {
     where: { id: programId },
     include: { product: true, rubric_dimensions: { orderBy: { sort_order: 'asc' } } },
   });
-  const course = loadProductData(program.product.slug, 'course', {});
-  const facts = loadProductData(program.product.slug, 'product', {});
+  const course = loadProductData(program.product, 'course', {});
+  const facts = loadProductData(program.product, 'product', {});
   return {
     program,
     product: program.product,

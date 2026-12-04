@@ -297,7 +297,7 @@ export async function scoringInput({ session, turnCap = 12 }) {
       orderBy: { sort_order: 'asc' },
     }),
   ]);
-  const facts = loadProductData(program.product.slug, 'product', {});
+  const facts = loadProductData(program.product, 'product', {});
   const prompt = loadPrompt(PROMPT.name, PROMPT.version);
   const system = renderPrompt(prompt.text, {
     product_name: program.product.name,

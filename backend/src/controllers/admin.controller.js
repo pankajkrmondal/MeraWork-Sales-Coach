@@ -6,6 +6,7 @@ import { getQueue, QUEUES } from '../queues/index.js';
 import AppError from '../utils/AppError.js';
 import catchAsync from '../utils/catchAsync.js';
 import { reviewContentUpdate as reviewUpdate } from '../services/sync/syncChanges.service.js';
+import { accessibleProductIds } from '../services/users/access.service.js';
 
 /** AI cost page data: spend today and this month, by route, plus daily spend for the last 14 days (doc 09 step 6.4). */
 export const aiUsage = catchAsync(async (req, res) => {
@@ -46,7 +47,7 @@ export const aiUsage = catchAsync(async (req, res) => {
 
 /** "Re-sync now" button (doc 10 E2 fallback): queues a website sync for one product. */
 export const runSyncNow = catchAsync(async (req, res) => {
-  const product = await prisma.products.findUnique({ where: { id: req.params.productId } });
+  const product = await prisma.products.findFirst({ where: { id: req.params.productId, organization_id: req.user.organization_id } });
   if (!product) throw new AppError('Product not found.', 404);
   const job = await getQueue(QUEUES.WEBSITE_SYNC).add(
     'website-sync',
@@ -112,15 +113,17 @@ export const updateProductStatus = catchAsync(async (req, res) => {
 
 /** Daily-sync approval queue, with the latest sync runs. */
 export const contentUpdates = catchAsync(async (req, res) => {
-  const scope = { product: { organization_id: req.user.organization_id } };
+  // Product managers see the updates of their assigned products only
+  const productIds = await accessibleProductIds(req.user);
+  const scope = { product_id: { in: productIds }, product: { organization_id: req.user.organization_id } };
   const [updates, runs, counts] = await Promise.all([
     prisma.content_updates.findMany({
-      where: { ...scope, status: req.query.status || 'pending' },
+      where: { ...scope, status: req.validated?.status || 'pending' },
       include: { product: { select: { name: true } } },
       orderBy: { created_at: 'desc' },
       take: 200,
     }),
-    prisma.sync_runs.findMany({ orderBy: { started_at: 'desc' }, take: 10 }),
+    prisma.sync_runs.findMany({ where: { product_id: { in: productIds } }, orderBy: { started_at: 'desc' }, take: 10 }),
     prisma.content_updates.groupBy({ by: ['status'], where: scope, _count: { _all: true } }),
   ]);
   res.json({

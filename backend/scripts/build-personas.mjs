@@ -22,9 +22,10 @@ const EST_PER_PERSONA = 0.09; // ~9k tokens in, ~2.5k out on Tier 3
 
 await connectDatabase();
 try {
-  const presets = (loadProductData(slug, 'personas', []) || []).filter((p) => !only || p.key === only);
-  if (!presets.length) throw new Error(`No persona presets for ${slug}${only ? ` matching ${only}` : ''}.`);
   const product = await prisma.products.findFirstOrThrow({ where: { slug } });
+  // Saved in Admin → Products, else prisma/data/<slug>.personas.json (G2)
+  const presets = (loadProductData(product, 'personas', []) || []).filter((p) => !only || p.key === only);
+  if (!presets.length) throw new Error(`No persona presets for ${slug}${only ? ` matching ${only}` : ''}.`);
   const program = await prisma.programs.findFirstOrThrow({ where: { product_id: product.id, type: 'sales' } });
 
   const todo = [];

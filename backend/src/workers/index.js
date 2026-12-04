@@ -15,6 +15,8 @@ import { writeLesson, writeModuleLessons } from '../services/course/lesson.servi
 import { mapModuleChunks } from '../services/course/courseState.service.js';
 import { rewriteRevisionWithAI } from '../services/course/lessonRevision.service.js';
 import { buildModulePool } from '../services/quiz/questionPool.service.js';
+import { runAcademyJob } from '../services/course/academy.service.js';
+import { runOnboardingJob } from '../services/products/onboarding.service.js';
 
 await connectDatabase();
 // BullMQ keeps reconnecting, so the worker picks up jobs as soon as Redis is back.
@@ -37,6 +39,8 @@ async function runGenerateJob(job) {
       return writeLesson({ lessonId: job.data.lessonId, note: job.data.note || '', regenerate: true, force: Boolean(job.data.force), userId });
     case 'lesson-revision':
       return rewriteRevisionWithAI({ revisionId: job.data.revisionId, userId });
+    case 'academy':
+      return runAcademyJob(job);
     default:
       throw new Error(`Unknown generate job: ${job.name}`);
   }
@@ -59,6 +63,12 @@ const workers = [
     runGenerateJob,
     // One at a time: Tier 3 jobs are slow and costly; lockDuration covers a 7-minute outline call
     { connection: createRedisConnection('worker:generate'), prefix: config.redis.prefix, concurrency: 1, lockDuration: 10 * 60_000 },
+  ),
+  new Worker(
+    QUEUES.ONBOARDING,
+    runOnboardingJob,
+    // G2: one product step at a time; a first website read can take many minutes
+    { connection: createRedisConnection('worker:onboarding'), prefix: config.redis.prefix, concurrency: 1, lockDuration: 10 * 60_000 },
   ),
 ];
 

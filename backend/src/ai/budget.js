@@ -62,6 +62,24 @@ export async function assertWithinBudget(route) {
 }
 
 /**
+ * Today's and this month's spend against the environment caps (with any override
+ * saved in ai_budget), for screens that warn before a long job (G3 Build academy).
+ * @returns {Promise<{ day: { spent: number, cap: number, left: number }, month: { spent: number, cap: number, left: number } }>}
+ */
+export async function budgetHeadroom() {
+  const caps = { day: config.ai.caps.dailyUsd, month: config.ai.caps.monthlyUsd };
+  const rows = await prisma.ai_budget.findMany({ where: { scope: 'environment', scope_key: 'all' } });
+  for (const row of rows) caps[row.period] = Number(row.cap_usd);
+  const out = {};
+  for (const period of ['day', 'month']) {
+    const spent = await spendSince(periodStart(period));
+    out[period] = { spent: round4(spent), cap: caps[period], left: round4(Math.max(0, caps[period] - spent)) };
+  }
+  return out;
+}
+const round4 = (n) => Math.round(n * 10000) / 10000;
+
+/**
  * Bulk-job guard (course build, question pool, email mining): refuses to start
  * unless the shared OpenRouter credit covers the estimate AND leaves the ATS floor.
  */

@@ -1,17 +1,23 @@
 /**
  * Manager view (doc 09 step 6.4, doc 02 module 8): team progress and readiness
  * on the six dimensions, skill gaps, certification status, and a drill-down to
- * each learner's scorecards and transcripts. There are no teams yet, so a sales
- * manager sees every learner enrolled in the program within the organisation.
+ * each learner's scorecards and transcripts.
+ * Scope (G1): sales managers see the members of the teams they manage; product
+ * managers the programs of their assigned products; organisation admins everyone.
+ * An optional team filter narrows the list to one team.
  */
 import prisma from '../../config/database.js';
 import { ADMIN_ROLES, ROLES } from '../../config/roles.js';
 import AppError from '../../utils/AppError.js';
+import { assertCanReviewLearner, teamMemberIds, visibleTeams } from '../users/access.service.js';
 import { learnerReadiness, validCertificate } from './certificate.service.js';
 
 export async function managerPrograms(user) {
   return prisma.programs.findMany({
-    where: { organization_id: user.organization_id },
+    where: {
+      organization_id: user.organization_id,
+      ...(user.role === ROLES.PRODUCT_MANAGER ? { product_id: { in: user.productIds || [] } } : {}),
+    },
     select: { id: true, name: true, product: { select: { id: true, name: true } } },
     orderBy: { name: 'asc' },
   });
@@ -23,7 +29,24 @@ async function programInOrg(user, programId) {
     include: { rubric_dimensions: { orderBy: { sort_order: 'asc' } } },
   });
   if (!program) throw new AppError('Program not found.', 404);
+  if (user.role === ROLES.PRODUCT_MANAGER && !(user.productIds || []).includes(program.product_id)) {
+    throw new AppError('Program not found.', 404);
+  }
   return program;
+}
+
+/**
+ * Which learners the list may show: null = everyone enrolled (no team limit), or a list
+ * of user ids. Sales managers are always limited to their teams; a chosen team must be visible.
+ */
+async function learnerFilter(user, teamId) {
+  const teams = await visibleTeams(user);
+  if (teamId) {
+    if (!teams.some((t) => t.id === teamId)) throw new AppError('Team not found.', 404);
+    return teamMemberIds([teamId]);
+  }
+  if (user.role === ROLES.SALES_MANAGER) return teamMemberIds(teams.map((t) => t.id));
+  return null;
 }
 
 function certificateView(c) {
@@ -31,13 +54,15 @@ function certificateView(c) {
 }
 
 /** One row per enrolled learner (admins excluded: their calls are previews). */
-export async function teamReadiness(user, programId) {
+export async function teamReadiness(user, programId, { teamId } = {}) {
   const program = await programInOrg(user, programId);
+  const onlyIds = await learnerFilter(user, teamId);
   const learners = await prisma.users.findMany({
     where: {
       organization_id: user.organization_id,
       role: { notIn: ADMIN_ROLES },
       enrollments: { some: { program_id: programId } },
+      ...(onlyIds ? { id: { in: onlyIds } } : {}),
     },
     select: { id: true, name: true, email: true, role: true, status: true, organization_id: true, last_login_at: true },
     orderBy: { name: 'asc' },
@@ -91,13 +116,14 @@ export async function teamReadiness(user, programId) {
 
 /** One learner: readiness, certificate and every call with its score. */
 export async function learnerDetail(user, programId, learnerId) {
-  await programInOrg(user, programId);
+  const program = await programInOrg(user, programId);
   const learner = await prisma.users.findFirst({
     where: { id: learnerId, organization_id: user.organization_id },
     select: { id: true, name: true, email: true, role: true, organization_id: true },
   });
   if (!learner) throw new AppError('Learner not found.', 404);
   if (user.role === ROLES.SALES_MANAGER && ADMIN_ROLES.includes(learner.role)) throw new AppError('Learner not found.', 404);
+  await assertCanReviewLearner(user, { learnerId: learner.id, learnerOrgId: learner.organization_id, productId: program.product_id });
   const [{ readiness }, cert, sessions] = await Promise.all([
     learnerReadiness(learner, programId),
     validCertificate(learner.id, programId),

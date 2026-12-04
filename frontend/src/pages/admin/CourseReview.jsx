@@ -7,6 +7,9 @@ import { MinusCircleOutlined, PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import api, { errorMessage } from '../../services/api.js';
 import Markdown from '../../components/Markdown.jsx';
+import SourceLink from '../../components/SourceLink.jsx';
+import { useAdminProduct } from './AdminProduct.jsx';
+import AcademyCard from './AcademyCard.jsx';
 
 const MODULE_STATUS = {
   draft: { color: 'gold', label: 'outline draft' },
@@ -235,7 +238,7 @@ function LessonDrawer({ lesson, moduleStatus, onClose, productId, onJob, busy, i
                 <Descriptions size="small" column={1} bordered>
                   <Descriptions.Item label="Sources">
                     {(lesson.source_refs?.length ? lesson.source_refs.map((r) => r.url) : lesson.plan?.source_urls || []).map((u) => (
-                      <div key={u}><a href={u} target="_blank" rel="noreferrer">{u}</a></div>
+                      <div key={u}><SourceLink url={u} /></div>
                     ))}
                     {lesson.plan?.objection_categories?.length > 0 && <div>Objection library: {lesson.plan.objection_categories.join(', ')}</div>}
                   </Descriptions.Item>
@@ -582,11 +585,7 @@ function ModulePanel({ module, productId, onJob, busy, onOpenLesson, onEditModul
 export default function CourseReview() {
   const { message } = App.useApp();
   const queryClient = useQueryClient();
-  const { data: products } = useQuery({
-    queryKey: ['admin-products'],
-    queryFn: () => api.get('/admin/products').then((r) => r.data.products),
-  });
-  const productId = products?.[0]?.id;
+  const { productId } = useAdminProduct();
   const { data: program, isLoading } = useQuery({
     queryKey: ['course', productId],
     queryFn: () => api.get(`/admin/products/${productId}/course`).then((r) => r.data.program),
@@ -595,6 +594,7 @@ export default function CourseReview() {
   const { job, state, watch } = useJobWatcher(productId);
   const [lesson, setLesson] = useState(null); // { lesson, moduleStatus }
   const [editModule, setEditModule] = useState(null);
+  const [academyRunning, setAcademyRunning] = useState(false);
 
   const generate = useMutation({
     mutationFn: () => api.post(`/admin/programs/${program.id}/outline/generate`),
@@ -615,13 +615,14 @@ export default function CourseReview() {
   const drafts = modules.filter((m) => m.status === 'draft').length;
   const lessons = modules.flatMap((m) => m.lessons);
   const count = (s) => lessons.filter((l) => l.status === s).length;
-  const busy = !!job;
+  const busy = !!job || academyRunning;
 
   // Keep the open drawer in sync with refreshed data
   const openLesson = lesson && modules.flatMap((m) => m.lessons).find((l) => l.id === lesson.lesson.id);
 
   return (
     <>
+      <AcademyCard programId={program.id} productId={productId} busy={!!job} onRunningChange={setAcademyRunning} />
       <Space direction="vertical" style={{ width: '100%', marginBottom: 12 }}>
         <Space wrap>
           <Typography.Title level={5} style={{ margin: 0 }}>{program.name}</Typography.Title>

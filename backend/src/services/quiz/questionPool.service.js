@@ -87,7 +87,7 @@ export async function writeLessonQuestions({ lessonId, count = null, userId = nu
   const { module } = lesson;
   const { program } = module;
   const n = count || questionsPerLesson(module.lessons.length);
-  const facts = loadProductData(program.product.slug, 'product', {});
+  const facts = loadProductData(program.product, 'product', {});
   const segments = await prisma.product_segments.findMany({ where: { product_id: program.product_id }, select: { dimension: true, name: true } });
   const allowedTags = segments.map((s) => segmentTag(s.dimension, s.name));
   const concepts = module.outline?.concepts || [];

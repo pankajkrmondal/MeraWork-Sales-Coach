@@ -225,7 +225,7 @@ export async function buildPersona({ programId, spec: rawSpec, kind, isCertifica
   });
   const usedNames = [...new Set(others.flatMap((o) => [o.name, o.card?.company?.name]).filter(Boolean))];
 
-  const facts = loadProductData(product.slug, 'product', {});
+  const facts = loadProductData(product, 'product', {});
   const prompt = loadPrompt(PROMPT.name, PROMPT.version);
   const system = renderPrompt(prompt.text, {
     counterpart: program.counterpart || 'buyer',

@@ -5,14 +5,12 @@
 //   4. tags chunks with their segments
 // Safe to re-run: unchanged pages cost nothing. Embeddings cost well under $0.10 for MeraWork.
 // Usage: npm run ingest:website [-- --product merawork] [-- --skip-fetch]
-import fs from 'node:fs';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import prisma, { connectDatabase, disconnectDatabase } from '../src/config/database.js';
 import config from '../src/config/index.js';
 import { syncWebsiteSources } from '../src/services/sync/websiteSync.service.js';
 import { indexSource } from '../src/services/ingestion/indexSource.service.js';
 import { registerSegments, tagChunksWithSegments } from '../src/services/segments/segmentRegistry.js';
+import { loadProductData } from '../src/services/products/productData.js';
 
 const args = process.argv.slice(2);
 const arg = (name, fallback) => {
@@ -29,9 +27,10 @@ try {
   const product = await prisma.products.findFirstOrThrow({ where: { slug } });
   console.log(`Product: ${product.name} (${product.id}), environment: ${config.env}`);
 
-  const segmentFile = path.resolve(path.dirname(fileURLToPath(import.meta.url)), `../prisma/data/${slug}.segments.json`);
-  if (fs.existsSync(segmentFile)) {
-    const r = await registerSegments(product.id, JSON.parse(fs.readFileSync(segmentFile, 'utf8')));
+  // Segment pages saved in Admin → Products, else prisma/data/<slug>.segments.json (G2)
+  const segmentList = loadProductData(product, 'segments', []) || [];
+  if (segmentList.length) {
+    const r = await registerSegments(product.id, segmentList);
     console.log(`Segments: ${r.total} listed, ${r.created} new`);
   }
 
